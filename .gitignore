@@ -1,4 +1,32 @@
+# Installed packages (npm ci brings them back)
 node_modules/
-.checks/
+
+# Built website (npm run build makes it again)
 dist/
+.vite/
+
+# Original Kenney downloads. The models the game uses are in assets/
 kenney_objects/
+
+# Scratch scripts and screenshots
+.checks/
+coverage/
+
+# Logs
+*.log
+
+# Private settings and keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
+
+# Editor and system files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
