@@ -1,12 +1,15 @@
 import {build} from 'vite'
-import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {createHash} from 'node:crypto'
+import {cp,mkdir,readFile,readdir,writeFile} from 'node:fs/promises'
 const result=await build({
   build:{write:false,assetsInlineLimit:10000000,chunkSizeWarningLimit:12000,cssCodeSplit:false,modulePreload:false}
 })
 const outputs=(Array.isArray(result)?result[0]:result).output
 const js=outputs.find(a=>a.type==='chunk').code
 const css=outputs.find(a=>a.fileName.endsWith('.css')).source
-const html=outputs.find(a=>a.fileName==='index.html').source
+// The tab icon goes inside the page too, so it also shows offline.
+const icon=outputs.find(a=>a.fileName.endsWith('.svg'))
+const html=outputs.find(a=>a.fileName==='index.html').source.replace('/'+icon.fileName,()=>'data:image/svg+xml;base64,'+Buffer.from(icon.source).toString('base64'))
 const page=html.replace(/<script[^>]*src=[^>]*><\/script>/,'').replace(/<link [^>]*stylesheet[^>]*>/,()=>'<style>'+css+'</style>').replace('</body>',()=>'<script type="module">'+js.replaceAll('</script','<\\/script')+'</script></body>')
 const licenses=await Promise.all(['three','@fontsource/nunito','@fontsource/fredoka'].map(
   async pkg=>pkg+'\n'+await readFile('node_modules/'+pkg+'/LICENSE','utf8')
@@ -14,14 +17,24 @@ const licenses=await Promise.all(['three','@fontsource/nunito','@fontsource/fred
 const game=page+'\n<!--\n'+licenses.join('\n')+'\n-->\n'
 // The same game under the name web hosts open first. Upload this folder.
 await mkdir('dist',{recursive:true})
-await save('dist/index.html')
-await save('Pine Valley.html')
+// Icons and the share picture, which other sites fetch by address.
+await cp('public','dist',{recursive:true})
+// Offline play. Any change to the game or its icons gives a new version, which
+// browsers notice and fetch.
+const hash=createHash('sha256').update(game)
+const offline=await readFile('src/offline.js','utf8')
+hash.update(offline)
+for(const file of (await readdir('public')).sort())hash.update(await readFile('public/'+file))
+await save('dist/index.html',game)
+await save('dist/sw.js',offline.replace('__VERSION__',hash.digest('hex').slice(0,12)))
+// A file opened from disk cannot be installed, so it goes without the app details.
+await save('Pine Valley.html',game.replace(/ *<link rel="manifest"[^>]*>\r?\n/,''))
 
 // Windows refuses to overwrite a file while another program is reading it, so wait a little.
-async function save(path){
+async function save(path,text){
   for(let tries=20;;tries--){
     try{
-      await writeFile(path,game)
+      await writeFile(path,text)
       console.log('Saved '+path)
       return
     }catch(e){

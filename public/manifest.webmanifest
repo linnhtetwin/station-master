@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Pine Valley",
+  "short_name": "Pine Valley",
+  "description": "Announce platforms, set the signals and send the trains off on time.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#d5edb1",
+  "theme_color": "#9ace75",
+  "categories": ["games"],
+  "icons": [
+    {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "screenshots": [
+    {"src": "/share.jpg", "sizes": "1200x630", "type": "image/jpeg", "form_factor": "wide", "label": "A train boarding at Pine Valley station"},
+    {"src": "/phone.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "The title screen"}
+  ]
+}

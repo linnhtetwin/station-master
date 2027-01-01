@@ -4,6 +4,29 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
   <title>Pine Valley • Stationmaster</title>
+  <meta name="description" content="Announce platforms, set the signals and send the trains off on time. A cosy railway station game to play free in your browser.">
+  <meta name="theme-color" content="#9ace75">
+  <link rel="canonical" href="https://station-master.linn-htet-win.workers.dev/">
+  <link rel="icon" href="/src/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Pine Valley">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Pine Valley">
+  <meta property="og:title" content="Pine Valley • Stationmaster">
+  <meta property="og:description" content="Announce platforms, set the signals and send the trains off on time. A cosy railway station game to play free in your browser.">
+  <meta property="og:url" content="https://station-master.linn-htet-win.workers.dev/">
+  <meta property="og:image" content="https://station-master.linn-htet-win.workers.dev/share.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A train boarding at Pine Valley station">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Pine Valley • Stationmaster">
+  <meta name="twitter:description" content="Announce platforms, set the signals and send the trains off on time. A cosy railway station game to play free in your browser.">
+  <meta name="twitter:image" content="https://station-master.linn-htet-win.workers.dev/share.jpg">
+  <meta name="twitter:image:alt" content="A train boarding at Pine Valley station">
 </head>
 <body>
   <main aria-label="Pine Valley railway">
@@ -81,6 +104,15 @@
       <div class="separator"></div>
       <button id="center" title="Center map" aria-label="Center map"></button>
     </aside>
+    <section class="panel" id="welcome" aria-labelledby="welcome-title">
+      <div id="emblem"></div>
+      <h1 id="welcome-title">Pine Valley</h1>
+      <p>Run a busy little railway station</p>
+      <button class="primary" id="play"></button>
+      <button class="secondary" id="build"></button>
+      <button class="secondary" id="learn"></button>
+      <button class="secondary" id="install" hidden></button>
+    </section>
     <div id="notice" role="status"></div>
     <input type="file" accept=".json,application/json" id="open-layout" hidden>
     <dialog aria-labelledby="dialog-title"></dialog>

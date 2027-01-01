@@ -78,13 +78,19 @@ export class World {
     this.renderer.setSize(this.w,this.h,false)
     this.portrait=!!this.free&&this.h>this.w*1.16
     // The desk covers the bottom of the screen, so the view is centred above it.
-    this.inset=this.free?0:document.getElementById('desk').getBoundingClientRect().height
+    this.inset=this.free||this.home?0:document.getElementById('desk').getBoundingClientRect().height
+    // The title sits beside the station, or below it on a narrow screen.
+    if(this.home&&!this.free){
+      const narrow=this.w<=this.h
+      if(narrow)this.inset=this.h-document.getElementById('welcome').getBoundingClientRect().top
+      this.cx=narrow?0:-5.5
+    }
     document.documentElement.style.setProperty('--desk',this.inset+'px')
     this.middle=this.free?this.h/2:(this.h-this.inset)*.5+Math.min(22,this.h*.02)
     const tilt=(this.portrait?66:44)*Math.PI/180
     this.pitch=Math.sin(tilt)
     this.rise=Math.cos(tilt)
-    this.base=Math.min(Math.max(this.w/37,this.w<670?17:18),(this.h-this.inset)/16.4)
+    this.base=Math.min(Math.max(this.w/37,this.w<670?17:18)*(this.home&&this.h>this.w?1.35:1),(this.h-this.inset)/16.4)
     if(this.free)this.base=this.portrait?Math.min(this.w/33,this.h/56):Math.min(this.w/44,this.h/30)
     this.adjust()
   }

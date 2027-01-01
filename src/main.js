@@ -5,6 +5,9 @@ import {icon} from './icons.js'
 import {Sound,voice} from './sound.js'
 import {Editor} from './editor.js'
 import {savedDay,saveDay} from './progress.js'
+import {way,watch,ask,keepOffline} from './install.js'
+import {upright,shouldTurn,stayUpright} from './turn.js'
+import {master,sensible} from './autopilot.js'
 import {atmosphere,skies,savedSky,saveSky} from './weather.js'
 
 const $=id=>document.getElementById(id)
@@ -13,6 +16,8 @@ const canvas=$('valley')
 let editor
 let world,game,paused=false,speed=1,dirty=true,noticeTimer,animationTime=0
 let sky=savedSky()
+// The title screen, its self-running station, and the shift waiting behind it.
+let titled=false,autopilot,held=null
 const clock=seconds=>game.time(seconds)
 const symbol=i=>'<span class="symbol '+places[i].sign+'"></span>'
 const audio=new Sound()
@@ -55,7 +60,7 @@ function events(type,t){
     case 'ready':tone(780,.16,1040);break
     case 'depart':
       if(!t.express)audio.whistle()
-      setTimeout(()=>{if(!world.free)audio.horn(voice(trains[t.model][0]),t.express?.8:.5)},t.express?0:650)
+      setTimeout(()=>{if(!world.free&&!titled)audio.horn(voice(trains[t.model][0]),t.express?.8:.5)},t.express?0:650)
       notice(name(t)+(t.express?' express is through':' train away')+'  •  '+(t.late?'Late':'On time'))
       break
     case 'closed':
@@ -285,9 +290,10 @@ function update(){
   world.draw(game,animationTime)
   dirty=false
 }
-function start(day=1){
-  game=new Station(day,events)
-  speed=1
+// Show a station from the beginning or from where it was left.
+function open(next,pace=1){
+  game=next
+  speed=pace
   paused=false
   dirty=true
   badges.forEach(m=>m.remove())
@@ -296,6 +302,46 @@ function start(day=1){
   dialog.close()
   world.reset()
 }
+function start(day=1){
+  held=null
+  open(new Station(day,events))
+}
+function demo(){
+  // Silent, and a little way into the shift so that trains are already about.
+  const g=new Station(held?.game.day??savedDay())
+  autopilot=master(g,sensible(g))
+  open(g)
+  for(let i=0;i<15*60;i++)step()
+}
+function step(dt=1/60){
+  if(titled)autopilot()
+  game.tick(dt)
+}
+function showHome(){
+  if(game)held={game,speed}
+  titled=world.home=true
+  document.body.classList.add('home')
+  const day=held?.game.day??savedDay()
+  $('play').innerHTML=icon('play')+(held||day>1?'Continue day '+day:'Play')
+  world.visit(null)
+  showView()
+  demo()
+}
+function play(){
+  titled=world.home=false
+  document.body.classList.remove('home')
+  if(held)open(held.game,held.speed)
+  else start(savedDay())
+  held=null
+  suggestTurn()
+}
+// The game waits behind this, and turning the phone is enough to close it.
+function suggestTurn(){
+  if(!shouldTurn())return
+  modal('Turn your phone','<div class="turn">'+icon('phone')+'</div><p>Hold it sideways to see the whole railway. If the screen does not turn, switch off rotation lock on your phone.</p>',
+    [['Keep playing upright',()=>{stayUpright();dialog.close()},true]])
+}
+upright.addEventListener('change',()=>{if(!upright.matches&&dialog.open&&dialog.querySelector('.turn'))dialog.close()})
 function modal(title,html,buttons,required=false){
   dialog.innerHTML='<h2 id="dialog-title">'+title+'</h2>'+html
   const add=(label,cls,fn)=>{
@@ -322,13 +368,25 @@ function help(){
     '<p>A train that leaves more than '+Math.round(game.grace/2)+' minutes late costs a heart. The clock starts with your first announcement.</p>'+
     '<p>Keys: 1 to 4 pick a platform for the next train. A and D are the signals. Z, X, C and V send trains. L changes the view. Space pauses.</p>',[['Got it']])
 }
+function showInstall(){
+  $('install').hidden=!way()
+  // The title panel has changed height, and on phones the station sits above it.
+  world.resize()
+}
+function install(){
+  if(way()==='prompt')return ask()
+  modal('Install Pine Valley','<p>Your browser adds games from its own menu.</p><ol>'+(way()==='apple'?
+    '<li>Tap <b>Share</b>. If you cannot see it, look in the <b>•••</b> menu.</li><li>Choose <b>Add to Home Screen</b>. You may need to scroll down.</li><li>Tap <b>Add</b>.</li>':
+    '<li>Open the browser menu.</li><li>Choose <b>Install</b> or <b>Add to Home screen</b>.</li>')+
+    '</ol>'+(way()==='apple'?'<p>The installed game keeps its own progress, so it starts from day 1.</p>':''),[['Got it']])
+}
 function timetable(){
   const state=t=>t.phase==='scheduled'?'Due '+clock(t.due):t.phase==='approach'?'Approaching':t.phase==='entering'?'Arriving':t.phase==='platform'?'At platform '+(t.route+1):t.late?'Left late':'Left on time'
   modal('Timetable',game.trains.map(t=>'<div class="row d'+t.to+'">'+symbol(t.to)+'<span>'+clock(t.leaves)+'  '+name(t)+(t.express?' express':'')+'</span><small>'+state(t)+'</small></div>').join(''),[['Back to the station']])
 }
 function menu(){
   modal('Game menu','<p>Day '+game.day+' • '+game.departed+' of '+game.goal+' trains sent</p>',[
-    ['Back to the station'],['How to play',help,true],['Light and weather: '+skies[sky].toLowerCase(),chooseSky,true],['Restart day',()=>modal('Restart day?','<p>Your departures for this day will reset.</p>',[['Restart',()=>start(game.day)],['Cancel',null,true]]),true],
+    ['Back to the station'],['How to play',help,true],['Title screen',showHome,true],['Light and weather: '+skies[sky].toLowerCase(),chooseSky,true],['Restart day',()=>modal('Restart day?','<p>Your departures for this day will reset.</p>',[['Restart',()=>start(game.day)],['Cancel',null,true]]),true],
     ...(game.day>1?[['Start again from day 1',()=>modal('Start again from day 1?','<p>You are on day '+game.day+'. This replaces your saved day.</p>',[['Start again',()=>{saveDay(1);start(1)}],['Cancel',null,true]]),true]]:[])
   ])
 }
@@ -349,7 +407,19 @@ function finish(){
 function controls(){
   for(const id of ['settings','plus','minus','center','flag'])$(id).innerHTML=icon(id)
   for(const id of ['schedule','free'])$(id).insertAdjacentHTML('afterbegin',icon(id))
-  $('logo').innerHTML=icon('loco')
+  $('logo').innerHTML=$('emblem').innerHTML=icon('loco')
+  $('build').innerHTML=icon('free')+'Free build'
+  $('learn').innerHTML=icon('schedule')+'How to play'
+  $('play').onclick=play
+  $('build').onclick=()=>{$('free').click();suggestTurn()}
+  $('learn').onclick=help
+  $('install').innerHTML=icon('install')+'Install'
+  $('install').onclick=install
+  watch(done=>{
+    if(done)notice('Pine Valley is installed')
+    showInstall()
+  })
+  showInstall()
   const setSpeed=n=>{speed=n;$('speed').textContent=speed+'×'}
   const close=()=>{dialog.close();$('notice').textContent=''}
   let lastSpeed
@@ -378,7 +448,7 @@ function controls(){
   $('center').onclick=()=>world.reset()
   $('plus').onclick=()=>world.magnify(1.21)
   $('minus').onclick=()=>world.magnify(1/1.21)
-  canvas.onwheel=e=>{e.preventDefault();world.magnify(Math.exp(-e.deltaY*.0012),e.clientX,e.clientY)}
+  canvas.onwheel=e=>{e.preventDefault();if(!titled||world.free)world.magnify(Math.exp(-e.deltaY*.0012),e.clientX,e.clientY)}
   canvas.oncontextmenu=e=>{if(world.free)e.preventDefault()}
   canvas.onpointerdown=e=>{
     if(!e.isPrimary)return
@@ -388,7 +458,7 @@ function controls(){
   canvas.onpointermove=e=>{
     if(!e.isPrimary)return
     if(world.free)editor.move(e)
-    else if(canvas.hasPointerCapture(e.pointerId))world.pan(e.movementX,e.movementY)
+    else if(!titled&&canvas.hasPointerCapture(e.pointerId))world.pan(e.movementX,e.movementY)
   }
   canvas.onpointerup=e=>{if(world.free&&e.isPrimary)editor.up(e)}
   canvas.onpointercancel=()=>{if(world.free)editor.cancel()}
@@ -398,6 +468,10 @@ function controls(){
     if(dialog.open || e.altKey || e.repeat)return
     if(e.key.toLowerCase()==='m'&&!e.ctrlKey&&!e.metaKey)return $('music').click()
     if(world.free)return editor.key(e)
+    if(titled){
+      if(e.key==='Enter'&&document.activeElement===document.body){e.preventDefault();play()}
+      return
+    }
     if(e.ctrlKey || e.metaKey)return
     const k=e.key.toLowerCase()
     if(k===' '){e.preventDefault();$('pause').click()}
@@ -413,7 +487,7 @@ async function init(){
   world=new World(canvas)
   await world.load()
   controls()
-  start(savedDay())
+  showHome()
   let before=performance.now(),lastDraw=0
   function frame(now){
     const dt=Math.min((now-before)/1000,.2)
@@ -431,13 +505,13 @@ async function init(){
     if(running){
       let left=dt*speed
       while(left>0){
-        game.tick(Math.min(1/60,left))
+        step(Math.min(1/60,left))
         left-=1/60
       }
-      if(game.end)finish()
+      if(game.end)titled?demo():finish()
     }
     audio.rain=paused?0:world.air.rain
-    audio.update(dt,running?nearestTrain():null)
+    audio.update(dt,running&&!titled?nearestTrain():null)
     if(running || dirty || world.dirty || (animate && now-lastDraw>=65)){
       update()
       lastDraw=now
@@ -446,6 +520,7 @@ async function init(){
   }
   update()
   $('loading').remove()
+  keepOffline()
   requestAnimationFrame(frame)
 }
 init().catch(e=>{console.error(e);$('loading').textContent='Could not load the railway. Enable WebGL and reload.'})

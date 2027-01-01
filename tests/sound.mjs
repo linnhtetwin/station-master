@@ -60,7 +60,7 @@ try{
   }
   // The real game: music after the first click, a train on top, and a working mute.
   const loud=()=>page.evaluate(()=>loudness())
-  await page.click('#free')
+  await page.click('#build')
   await page.waitForTimeout(2500)
   const music=await loud()
   await page.click('#layouts')

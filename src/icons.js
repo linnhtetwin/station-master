@@ -33,6 +33,8 @@ const paths={
   dispatch:'<path d="M12 16v6m-4 0h8"/><rect x="5.5" y="1" width="13" height="17" rx="4" fill="#293949"/><circle cx="12" cy="6" r="2.8" stroke="none" fill="#ff624a"/><circle cx="12" cy="13" r="2.8" fill="#72f196" stroke="none"/>',
   build:'<path d="M5 5h14M3 11h18M2 18h20" stroke-width="3.6" stroke="#aa6d3c"/><path d="M9 2 4 22M15 2l5 20" stroke-width="3"/>',
   schedule:'<rect x="4" y="4" width="16" height="18" rx="2" fill="#f4faff"/><rect x="8" y="1.5" width="8" height="5" rx="1.8" fill="#79becf"/><path d="M8 11h1m3 0h4m-8 5h1m3 0h4"/>',
+  phone:'<rect x="6.500" y="2" width="11" height="20" rx="2.500" fill="#a6e1ec" stroke-width="1.800"/><path d="M11 19h2" stroke-width="1.800"/>',
+  install:'<path d="M4 15v4q0 2 2 2h12q2 0 2-2v-4"/><path d="M12 3v12m-5-5 5 5 5-5"/>',
   plus:'<path d="M4 12h16M12 4v16" stroke-width="3.1"/>',
   minus:'<path d="M4 12h16" stroke-width="3.1"/>',
   center:'<path d="M2 9V4q0-2 2-2h5m6 0h5q2 0 2 2v5M2 15v5q0 2 2 2h5m6 0h5q2 0 2-2v-5"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',

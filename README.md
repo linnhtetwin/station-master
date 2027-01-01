@@ -2,9 +2,19 @@
 
 Double-click **Pine Valley.html** to play offline in Chrome or Edge with WebGL enabled. The file contains the whole game. The day you have reached is saved in the browser, so refreshing starts that day again from its first train. To go back, choose **Start again from day 1** in the game menu. The Free build layout is saved separately.
 
+The game opens on a title screen, where the station runs itself. **Play** starts your first day, or **Continue** returns to the day you have reached. **Free build** and **How to play** are there too. To come back to it, choose **Title screen** in the game menu. Your shift waits while you are away.
+
+## Install it on a phone
+
+Open the game's web address and tap **Install** on the title screen. It then opens from its own icon, fills the screen and works without a connection. On an iPhone or iPad the button shows the steps to follow, because Safari only installs from its own menu. The button is hidden where the game is already installed or the browser cannot install it.
+
+After you upload a new version, installed copies download it in the background the next time they open online, and show it the time after that.
+
+On a phone held upright, the game suggests turning it sideways when you start. Choose **Keep playing upright** and it will not ask again. Computers and tablets never see this.
+
 ## Build your own railway
 
-Select **Free build** above the desk. Your current shift waits while you build. Use the back arrow to return. Start with the empty meadow or open **Layouts → Try an example**.
+Select **Free build** on the title screen or above the desk. Your current shift waits while you build. Use the back arrow to return. Start with the empty meadow or open **Layouts → Try an example**.
 
 1. **Track** lets you drag between dots for an independent stretch of rail. You can also tap successive dots to keep extending a line. Tap the last dot again or press Esc to finish. Connect back to the starting point to make a loop.
 2. **Switch** starts a branch from existing track. Where one track splits in two, an arrow shows the chosen exit. Tap it to choose the other one. Trains joining from a branch carry on forwards. Two lines that cross straight over each other need no switch. If more tracks meet at one dot, the arrow can offer more exits. Diagonal tracks that cross between dots do not connect, but trains share the crossing.
@@ -64,8 +74,10 @@ Mornings and evenings take turns. Evening shifts open at 17:30 and grow dark as 
 
 Use a recent Node.js release and run `npm ci` to install dependencies. Run `npm run dev` for the local development server. The entry point is `index.html`. Run `npm run build` to regenerate the standalone **Pine Valley.html** after changes. The build also writes the same game to `dist/index.html`. To put it online, upload the `dist` folder to a static host such as Cloudflare Pages.
 
+The tab icon is `src/favicon.svg`. The other icons and the picture shown when the link is shared are in `public/`. After changing the icon or the look of the station, run `npm run build`, `node scripts/share.mjs` and `npm run build` again. Share previews need full addresses, so if the game moves to another one, change the links at the top of `index.html`.
+
 The station is simulated in `src/station.js` and drawn by `src/valley.js` and `src/world.js`. The earlier three-station dispatcher game is kept in `previous/traffic-version`.
 
-Run `npm test` for the simulation tests. With Chrome installed, run `node tests/browser.mjs` and `node tests/editor.mjs` after building to exercise the standalone file offline.
+Run `npm test` for the simulation tests. With Chrome installed, run `node tests/browser.mjs`, `node tests/install.mjs`, `node tests/turn.mjs` and `node tests/editor.mjs` after building to exercise the standalone file offline.
 
 The source models and palettes in `assets/` were extracted from the supplied Kenney CC0 Train Kit, Car Kit, City Kit Industrial and City Kit Suburban archives. Run `python scripts/extract.py` from the project root to repeat extraction. Each pack includes its license. The game also uses Three.js and the Fredoka and Nunito typefaces.
