@@ -25,7 +25,7 @@ try{
       return Math.sqrt(data.reduce((s,v)=>s+v*v,0)/data.length)
     }
   })
-  await page.goto(new URL('../Pine Valley.html',import.meta.url).href)
+  await page.goto(new URL('../Station Master.html',import.meta.url).href)
   await page.waitForSelector('#loading',{state:'hidden',timeout:60000})
   const mixes=await page.evaluate(async code=>{
     const {Sound}=await import(URL.createObjectURL(new Blob([code],{type:'text/javascript'})))

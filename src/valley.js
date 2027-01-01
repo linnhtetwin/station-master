@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {model,mesh,box,cylinder,rock,bake} from './objects.js'
+import {model,mesh,box,cylinder,rock,bake,landscape} from './objects.js'
 import {platformZ,platformEnd,islands,mainZ,throat,lineZ,footbridge,floorY} from './station.js'
 
 let seed=734
@@ -125,10 +125,10 @@ function tree(root,x,z,k) {
   if(z>line)k=Math.min(k,Math.max(.42,(z-line-.7)/2.6))
   shades.push([x,z,2.4*k,2.25*k])
   const pine=rand()<.64
-  cylinder(root,wood,x,.46*k,z,.088*k,.14*k,k)
+  cylinder(root,wood,x,.46*k,z,.088*k,.14*k,k).userData.solid=true
   if(pine) {
     const c=pick([0x207650,0x238956,0x218369,0x37994b,0x309254,0x3b9c68])
-    for(let i=0;i<3;i++)cylinder(root,new T.Color(c).multiplyScalar(1+i*.126),x,(1+i*.47)*k,z,.036*k,(.73-.115*i)*k,1.18*k,8)
+    for(let i=0;i<3;i++)cylinder(root,new T.Color(c).multiplyScalar(1+i*.126),x,(1+i*.47)*k,z,.036*k,(.73-.115*i)*k,1.18*k,8).userData.solid=true
   } else {
     const c=pick([0x75b737,0x61b64b,0xb2c63f,0x499c43,0x80c53c,0x4fb259])
     rock(root,c,x,1.28*k,z,.76*k,.92*k,.72*k,x)
@@ -177,20 +177,23 @@ function lamp(root,x,z){
   lamps.push([x,floorY+1.55,z])
   box(root,iron,x,floorY+1.72,z,.28,.08,.28)
 }
-function stationHouse(root){
+// The station for one to four platforms. Two and three share an island.
+export function stationHouse(root,count=4){
+  const further=islands.slice(0,Math.floor(count/2))
   const red=0xf14732,z=-8.1
   shades.push([0,z,16,5])
   // Platform 1 in front of the building, the island for 2 and 3, and the far platform for 4.
   platform(root,-5.75,2.9)
   edge(root,-4.42)
-  for(const z of islands){
+  for(const z of further){
     platform(root,z,2.5)
     edge(root,z-1.13)
     for(const x of [0,3.45])lamp(root,x,z)
     for(const x of [-2.6,-1.1])bench(root,x,z)
   }
-  edge(root,islands[0]+1.13)
-  fence(root,-5.7,9.02,17,.709)
+  if(count>2)edge(root,islands[0]+1.13)
+  if(count===2)fence(root,-5.7,2.16,17,.709)
+  if(count===4)fence(root,-5.7,9.02,17,.709)
   // Two wings and a taller booking hall with the clock.
   for(const s of [-1,1]){
     const x=s*3.5
@@ -217,7 +220,8 @@ function stationHouse(root){
   for(const x of [-5.9,5.1])lamp(root,x,-6.8)
   for(const [x,y,w] of [[1.6,.25,.5],[2.12,.25,.46],[1.85,.7,.44]])box(root,0xd99a55,x,floorY+y,-6.75,w,.44,.42,.1)
   // Footbridge from platform 1 to the other platforms.
-  const {x,foot,landings,y}=footbridge,back=landings[0],front=landings.at(-1),mid=(back+front)/2,span=front-back
+  if(count===1)return
+  const {x,foot,y}=footbridge,landings=footbridge.landings.slice(0,further.length+1),back=landings[0],front=landings.at(-1),mid=(back+front)/2,span=front-back
   box(root,0xb9774a,x,y-.07,mid,.84,.1,span+.8)
   for(const s of [-1,1]){
     box(root,0x2c7a68,x+s*.44,y+.2,mid,.06,.42,span+.8)
@@ -357,8 +361,8 @@ export function makeValley(scene) {
       rock(base,pick([0x969d86,0xa6ae99,0xb4b59a]),a,r*.14,b,r,r*.74,r*.86,rand())
     }else tree(base,a,b,.65+rand()*.58)
   }
-  bake(base)
-  scene.add(base)
+  const trifles=landscape(base,scene)
   contactShadows(scene)
-  return {boat}
+  boat.userData.moving=true
+  return {boat,trifles}
 }

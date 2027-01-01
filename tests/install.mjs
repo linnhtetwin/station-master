@@ -55,7 +55,7 @@ async function android(){
   assert.equal(await page.evaluate(()=>window.asked),true)
   await page.waitForSelector('#install',{state:'hidden'})
   await page.evaluate(()=>dispatchEvent(new Event('appinstalled')))
-  assert.equal(await page.innerText('#notice'),'Pine Valley is installed')
+  assert.equal(await page.innerText('#notice'),'Station Master is installed')
   // Once saved, it opens and plays with no connection.
   await page.evaluate(()=>navigator.serviceWorker.ready)
   await context.setOffline(true)

@@ -6,7 +6,7 @@
     "three": "^0.188.0",
     "vite": "^8.4.6"
   },
-  "name": "pine-valley",
+  "name": "station-master",
   "type": "module",
   "scripts": {
     "dev": "vite",

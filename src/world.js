@@ -6,16 +6,16 @@ import {Stand} from './stand.js'
 import {Incidents} from './incidents.js'
 import {Dressing} from './dressing.js'
 import {Sky} from './sky.js'
-import {covered} from './weather.js'
-
-const coats=[0xe8513f,0x2f86d6,0xf3a01e,0x3fae78,0x8a5cc2,0xf2f0e4,0x2e4057,0xe57ba5]
-const skins=[0xf6cfa5,0xd99e6c,0x8f5a3a,0xf0bd8e]
-const crowd=160
+import {Crowd} from './crowd.js'
+import {Shadows} from './shadows.js'
+import {Quality} from './quality.js'
 
 export class World {
   constructor(canvas){
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false})
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.75))
+    this.quality=new Quality()
+    this.shadows=new Shadows(this.renderer,this.quality.now.shadows)
+    this.trifles=[]
     this.renderer.shadowMap.enabled=true
     this.renderer.shadowMap.type=T.PCFShadowMap
     this.renderer.shadowMap.autoUpdate=false
@@ -31,30 +31,33 @@ export class World {
     const sun=new T.DirectionalLight(0xfff1d4,2.34)
     sun.position.set(-17,26,17)
     sun.castShadow=true
-    sun.shadow.mapSize.set(2048,2048)
     Object.assign(sun.shadow.camera,{left:-28,right:28,top:25,bottom:-25,near:1,far:80})
     sun.shadow.normalBias=.027
     sun.shadow.bias=-.00025
     this.scene.add(sun)
     this.sun=sun
     this.units=new Map()
+    this.simplify()
     this.reset()
+  }
+  // Draw with the amount of detail that suits this device.
+  simplify(){
+    const {ratio,shadows,plain}=this.quality.now
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,ratio))
+    this.shadows.size=shadows
+    for(const m of this.trifles)m.visible=!plain
+    this.dirty=true
   }
   async load(){
     await Promise.all([loadModels(),document.fonts.load('600 60px Fredoka')])
-    this.boat=makeValley(this.scene).boat
+    const {boat,trifles}=makeValley(this.scene)
+    this.boat=boat
+    this.trifles.push(...trifles)
+    this.simplify()
     this.incidents=new Incidents(this.scene)
     this.dressing=new Dressing(this.scene)
     this.sky=new Sky(this.scene,this.hemisphere,this.sun)
-    const white=new T.MeshLambertMaterial()
-    this.bodies=new T.InstancedMesh(new T.CylinderGeometry(.085,.135,.36,8).translate(0,.18,0),white,crowd)
-    this.heads=new T.InstancedMesh(new T.SphereGeometry(.105,10,8).translate(0,.45,0),white,crowd)
-    this.umbrellas=new T.InstancedMesh(new T.ConeGeometry(.29,.15,8).translate(0,.73,0),white,crowd)
-    for(const m of [this.bodies,this.heads,this.umbrellas]){
-      m.castShadow=true
-      m.frustumCulled=false
-      this.scene.add(m)
-    }
+    this.crowd=new Crowd(this.scene)
   }
   reset(){
     if(this.free)this.sky.shine(0,0)
@@ -72,13 +75,15 @@ export class World {
     this.stand=platform===null?null:new Stand(platform)
     this.dirty=true
   }
+  // The part of the screen above the desk.
+  get high(){return this.h-this.inset}
   resize(){
     this.w=innerWidth
     this.h=innerHeight
     this.renderer.setSize(this.w,this.h,false)
-    this.portrait=!!this.free&&this.h>this.w*1.16
     // The desk covers the bottom of the screen, so the view is centred above it.
-    this.inset=this.free||this.home?0:document.getElementById('desk').getBoundingClientRect().height
+    this.inset=Math.max(...['desk','yard-desk'].map(id=>document.getElementById(id).getBoundingClientRect().height))
+    this.portrait=!!this.free&&this.high>this.w*1.16
     // The title sits beside the station, or below it on a narrow screen.
     if(this.home&&!this.free){
       const narrow=this.w<=this.h
@@ -86,12 +91,13 @@ export class World {
       this.cx=narrow?0:-5.5
     }
     document.documentElement.style.setProperty('--desk',this.inset+'px')
-    this.middle=this.free?this.h/2:(this.h-this.inset)*.5+Math.min(22,this.h*.02)
+    // Free build has its toolbar above the desk, so the map sits a little higher.
+    this.middle=this.free?this.inset?this.high*.485:this.h/2:(this.h-this.inset)*.5+Math.min(22,this.h*.02)
     const tilt=(this.portrait?66:44)*Math.PI/180
     this.pitch=Math.sin(tilt)
     this.rise=Math.cos(tilt)
     this.base=Math.min(Math.max(this.w/37,this.w<670?17:18)*(this.home&&this.h>this.w?1.35:1),(this.h-this.inset)/16.4)
-    if(this.free)this.base=this.portrait?Math.min(this.w/33,this.h/56):Math.min(this.w/44,this.h/30)
+    if(this.free)this.base=this.portrait?Math.min(this.w/33,this.high/56):Math.min(this.w/44,this.high/(this.inset?31:30))
     this.adjust()
   }
   adjust(){
@@ -132,8 +138,9 @@ export class World {
     this.adjust()
   }
   place(el,x,z,y=0,offset=0){
-    if(this.standing){
-      const at=this.standing.project(x,y-offset/34,z,this.w,this.h-this.inset)
+    const eye=this.ride??this.standing
+    if(eye){
+      const at=eye.project(x,y-offset/34,z,this.w,this.high)
       el.style.visibility=at?'':'hidden'
       if(!at)return
       el.style.left=Math.round(at.x)+'px'
@@ -151,6 +158,7 @@ export class World {
   }
   createTrain(t){
     const cars=consist(t.model).map(name=>model(this.scene,'train-'+name,0,.17,0,.718))
+    for(const car of cars)car.userData.moving=true
     const steam=[]
     if(steams(t.model)){
       for(let i=0;i<5;i++) {
@@ -185,10 +193,9 @@ export class World {
         p.rotation.y=f*3
       })
     }
-    this.people(game,now)
+    this.crowd.draw([...game.visitors,...game.active.concat(game.waiting.filter(t=>t.phase==='scheduled')).flatMap(t=>t.people)],now,this.air.rain)
     this.incidents.draw(game.closure,now)
     this.dressing.draw(game,this.sky.lit??0)
-    this.renderer.shadowMap.needsUpdate=true
     const eye=this.standing,high=this.h-this.inset
     this.sky.draw(game,this.air,eye)
     this.scene.background=eye?this.sky.color:this.sky.field
@@ -197,35 +204,7 @@ export class World {
     this.horizon.visible=!!eye
     // From a platform, only the part of the screen above the desk is drawn.
     this.renderer.setViewport(0,eye?this.inset:0,this.w,eye?high:this.h)
-    this.renderer.render(this.scene,eye?eye.camera:this.camera)
+    this.shadows.render(this.scene,this.sun,eye?eye.camera:this.camera)
     this.dirty=false
-  }
-  people(game,now){
-    const all=[...game.visitors,...game.active.concat(game.waiting.filter(t=>t.phase==='scheduled')).flatMap(t=>t.people)]
-    const spot=new T.Object3D(),color=new T.Color()
-    let n=0
-    for(const p of all){
-      if(p.state==='in'||p.delay>0||n>=crowd)continue
-      const [x,y,z]=p.at,moving=p.path.length>0
-      spot.position.set(x,y+(moving?Math.abs(Math.sin(now*11+p.look))*.07:0),z)
-      spot.rotation.z=moving?Math.sin(now*11+p.look)*.09:0
-      spot.scale.setScalar(.95+p.look%4*.07)
-      spot.updateMatrix()
-      for(const [m,set] of [[this.bodies,coats],[this.heads,skins]]){
-        m.setMatrixAt(n,spot.matrix)
-        m.setColorAt(n,color.set(set[p.look%set.length]))
-      }
-      // Umbrellas go up in the rain, except under a roof.
-      spot.scale.multiplyScalar(this.air.rain>.25&&!covered(x,z)?1:0)
-      spot.updateMatrix()
-      this.umbrellas.setMatrixAt(n,spot.matrix)
-      this.umbrellas.setColorAt(n,color.set(coats[(p.look*3+2)%coats.length]))
-      n++
-    }
-    for(const m of [this.bodies,this.heads,this.umbrellas]){
-      m.count=n
-      m.instanceMatrix.needsUpdate=true
-      if(m.instanceColor)m.instanceColor.needsUpdate=true
-    }
   }
 }

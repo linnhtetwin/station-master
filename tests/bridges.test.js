@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cell,level,location,mountain,plan,Network,Traffic,vehicles} from '../src/network.js'
+import {cell,level,location,plan,Network,Traffic,vehicles} from '../src/network.js'
+import {mountain} from './fixtures.js'
 
 test('an overpass climbs over a line and trains use both at once',()=>{
   const net=new Network()

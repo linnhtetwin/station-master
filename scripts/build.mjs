@@ -28,7 +28,7 @@ for(const file of (await readdir('public')).sort())hash.update(await readFile('p
 await save('dist/index.html',game)
 await save('dist/sw.js',offline.replace('__VERSION__',hash.digest('hex').slice(0,12)))
 // A file opened from disk cannot be installed, so it goes without the app details.
-await save('Pine Valley.html',game.replace(/ *<link rel="manifest"[^>]*>\r?\n/,''))
+await save('Station Master.html',game.replace(/ *<link rel="manifest"[^>]*>\r?\n/,''))
 
 // Windows refuses to overwrite a file while another program is reading it, so wait a little.
 async function save(path,text){

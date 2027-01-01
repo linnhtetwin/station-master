@@ -44,7 +44,7 @@ async function icons(){
 async function phone(){
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2})
   await page.addInitScript(()=>localStorage.setItem('pine-valley-sky','clear'))
-  await page.goto(new URL('../Pine Valley.html',import.meta.url).href)
+  await page.goto(new URL('../Station Master.html',import.meta.url).href)
   await page.waitForSelector('#loading',{state:'detached'})
   await page.waitForTimeout(1500)
   await page.screenshot({path:'public/phone.jpg',type:'jpeg',quality:85})
@@ -54,7 +54,7 @@ async function phone(){
 async function card(){
   const page=await browser.newPage({viewport:{width:1200,height:630}})
   await page.addInitScript(()=>localStorage.setItem('pine-valley-sky','clear'))
-  await page.goto(new URL('../Pine Valley.html',import.meta.url).href)
+  await page.goto(new URL('../Station Master.html',import.meta.url).href)
   await page.waitForSelector('#loading',{state:'detached'})
   await page.addStyleTag({content:`
     main>:not(#valley,#share){display:none!important}
@@ -66,7 +66,7 @@ async function card(){
     const el=document.createElement('div')
     el.id='share'
     el.className='panel'
-    el.innerHTML=document.getElementById('logo').innerHTML+'<div><h1>Pine Valley</h1><p>Run a busy little railway station</p></div>'
+    el.innerHTML=document.getElementById('logo').innerHTML+'<div><h1>Station Master</h1><p>Run a busy little railway station</p></div>'
     document.querySelector('main').append(el)
     document.getElementById('play').click()
     dispatchEvent(new Event('resize'))

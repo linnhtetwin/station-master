@@ -29,7 +29,9 @@ export function cylinder(root,c,x,y,z,top,base,h,n=8){
 }
 
 function geometry(m) {
-  const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
+  const g=m.geometry.clone()
+  // Corners shared between triangles are stored and worked out only once.
+  if(!g.index)g.setIndex([...Array(g.attributes.position.count).keys()])
   g.applyMatrix4(m.matrixWorld)
   if(!g.attributes.color){
     const colors=new Float32Array(g.attributes.position.count*3)
@@ -43,10 +45,50 @@ export function bake(group) {
   group.updateMatrixWorld(true)
   const parts=[]
   group.traverse(m=>{if(m.isMesh)parts.push(geometry(m))})
+  if(!parts.length)return group
   const merged=mergeGeometries(parts)
   parts.forEach(g=>g.dispose())
   group.clear()
   return mesh(group,merged,material,0,0,0)
+}
+// Scenery that is seen from above and never moves. It is split into squares, so that those
+// out of view are skipped. The tiniest pieces are kept apart, so that they can be left out.
+const square=13
+export function landscape(root,scene){
+  root.updateMatrixWorld(true)
+  const groups=new Map(),center=new T.Vector3()
+  root.traverse(m=>{
+    if(!m.isMesh)return
+    const g=geometry(m)
+    g.computeBoundingSphere()
+    center.copy(g.boundingSphere.center)
+    const tiny=g.boundingSphere.radius<.13&&center.y<.25
+    const key=[tiny,Math.floor(center.x/square),Math.floor(center.z/square)].join()
+    g.setIndex(seen(g,m.userData.solid))
+    if(!groups.has(key))groups.set(key,{tiny,parts:[]})
+    if(g.index.count)groups.get(key).parts.push(g)
+  })
+  const all=new T.Group(),trifles=[]
+  for(const {tiny,parts} of groups.values())if(parts.length){
+    const m=mesh(all,mergeGeometries(parts),material,0,0,0)
+    parts.forEach(g=>g.dispose())
+    if(tiny)trifles.push(m)
+  }
+  scene.add(all)
+  return trifles
+}
+// The triangles of a piece of scenery without those nobody can see: undersides that rest on
+// the ground or close off a tree, and the edges of flat patches of grass.
+function seen(g,solid){
+  const {array:at}=g.attributes.position,{array:way}=g.attributes.normal,list=g.index.array,keep=[]
+  for(let i=0;i<list.length;i+=3){
+    const [a,b,c]=[list[i],list[i+1],list[i+2]],ys=[a,b,c].map(n=>at[n*3+1])
+    const high=Math.max(...ys),low=Math.min(...ys),up=way[a*3+1]
+    if(up<-.99&&(solid||high<.15))continue
+    if(Math.abs(up)<.01&&high-low<.006)continue
+    keep.push(a,b,c)
+  }
+  return keep
 }
 export async function loadModels(){
   const textures={}

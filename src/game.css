@@ -18,6 +18,7 @@ header>*{pointer-events:auto}
 .title{padding:9px 19px 11px 12px;gap:11px}
 #logo svg{width:48px;height:48px}
 h1,h2{font:600 26px/1 Fredoka,sans-serif;margin:0;letter-spacing:-.5px}
+.title h1{font-size:19px;line-height:26px;white-space:nowrap}
 .sub,.sub b,.goal,#hearts{display:flex;align-items:center;gap:7px}
 .sub{font-size:14px;line-height:18px;margin-top:4px;color:#55606a;font-variant-numeric:tabular-nums}
 .sub svg{width:16px;height:16px;color:#ed9a12}
@@ -119,13 +120,13 @@ dialog button.wide{width:100%;height:48px;font:600 18px Fredoka,sans-serif;margi
 #music[aria-pressed=false]{color:#a39d8c}
 
 /* Stationmaster's desk */
-#desk{--gap:10px;position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(388px,1.1fr) minmax(0,1.5fr) minmax(300px,.9fr);gap:var(--gap);padding:12px var(--margin) 14px;background:linear-gradient(#c07c4b,#a9663b 22%,#98582f);border-top:var(--edge);box-shadow:inset 0 3px #dd9e69,0 -5px 14px #28382033}
-#desk h2{display:flex;align-items:center;gap:8px;font-size:17px;letter-spacing:0;height:24px;margin-bottom:6px}
-#desk h2 i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--cream);font-style:normal;font-size:14px}
-#desk h2 button{margin-left:auto;font-size:14px;gap:5px;padding:2px 8px;height:26px}
-#desk h2 svg{width:18px;height:18px}
+.desk{--gap:10px;position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(388px,1.1fr) minmax(0,1.5fr) minmax(300px,.9fr);gap:var(--gap);padding:12px var(--margin) 14px;background:linear-gradient(#c07c4b,#a9663b 22%,#98582f);border-top:var(--edge);box-shadow:inset 0 3px #dd9e69,0 -5px 14px #28382033}
+.desk h2{display:flex;align-items:center;gap:8px;font-size:17px;letter-spacing:0;height:24px;margin-bottom:6px}
+.desk h2 i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--cream);font-style:normal;font-size:14px}
+.desk h2 button{margin-left:auto;font-size:14px;gap:5px;padding:2px 8px;height:26px}
+.desk h2 svg{width:18px;height:18px}
 .card{min-width:0;background:var(--cream);border:var(--edge);border-radius:16px;box-shadow:0 3px 0 #243441,inset 0 -3px #eadfc8;padding:8px 10px 11px}
-#services{background:#22313d;border-radius:10px;padding:3px;color:#fff6dc}
+.services{background:#22313d;border-radius:10px;padding:3px;color:#fff6dc}
 .service{display:grid;grid-template-columns:50px minmax(0,1fr) auto;align-items:center;gap:8px;height:39.5px;padding:0 5px 0 8px;border-radius:7px}
 .service+.service{box-shadow:0 -1px #ffffff1c}
 .service.next{background:#ffce4726;box-shadow:inset 3px 0 var(--sun)}
@@ -136,7 +137,7 @@ dialog button.wide{width:100%;height:48px;font:600 18px Fredoka,sans-serif;margi
 .to small{font-size:12px;line-height:1.1;overflow:hidden;text-overflow:ellipsis}
 .service .to div{min-width:0}
 .service .to small{display:block;color:#b9c8cf}
-#desk .symbol{background:var(--line)}
+.desk .symbol{background:var(--line)}
 .choices{display:flex;gap:4px}
 .choice{width:33px;height:29px;border-radius:8px;background:#3b4f5d;color:#fff6dc;font:600 16px Fredoka,sans-serif}
 .choice:hover{background:#56707f}
@@ -144,8 +145,8 @@ dialog button.wide{width:100%;height:48px;font:600 18px Fredoka,sans-serif;margi
 .choice.chosen{background:var(--sun);color:var(--ink)}
 .service.next .choice{box-shadow:0 0 0 2px #ffce4799}
 .frame{display:grid;grid-template-columns:88px minmax(0,1fr) 88px;gap:8px;height:164px}
-#diagram{width:100%;height:100%;background:#22313d;border-radius:10px;padding:10px 0}
-#diagram path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.diagram{width:100%;height:100%;background:#22313d;border-radius:10px;padding:10px 0}
+.diagram path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .rails{stroke:#5d7583;stroke-width:4}
 .route{stroke:#6df08d;stroke-width:4}
 .block{stroke:var(--line);stroke-width:12}
@@ -161,7 +162,7 @@ dialog button.wide{width:100%;height:48px;font:600 18px Fredoka,sans-serif;margi
 .lever.can{background:var(--sun);border:2px solid var(--ink);box-shadow:inset 0 -4px #f3aa29,inset 0 2px #ffe78f}
 .lever.can:hover{filter:brightness(1.06)}
 .lever.can small{color:var(--ink)}
-#bays{display:grid;gap:5px}
+.bays{display:grid;gap:5px}
 .bay{position:relative;overflow:hidden;display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:8px;height:37.25px;padding:0 5px;border-radius:10px;background:#f3ecd9}
 .plate{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:#2b5f8f;color:white;font:600 19px Fredoka,sans-serif}
 .bay .plate{width:27px;height:27px;font-size:17px;border-radius:7px}
@@ -207,7 +208,7 @@ dialog li b{color:var(--ink)}
  body:not(.free) .score{top:0;left:236px}
 }
 @media(max-width:1120px) and (min-width:761px){
- #desk{grid-template-columns:minmax(304px,1.1fr) minmax(0,1.15fr) minmax(215px,.8fr);--gap:7px}
+ .desk{grid-template-columns:minmax(304px,1.1fr) minmax(0,1.15fr) minmax(215px,.8fr);--gap:7px}
  .frame{grid-template-columns:72px minmax(0,1fr) 72px;gap:5px}
  .service{gap:5px;grid-template-columns:44px minmax(0,1fr) auto;padding:0 3px 0 6px}
  .service time{font-size:15px}
@@ -217,9 +218,9 @@ dialog li b{color:var(--ink)}
  .send span{display:none}
 }
 @media(max-width:760px){
- #desk{grid-template-columns:minmax(0,1fr);--gap:6px;padding:8px 8px 10px}
+ .desk{grid-template-columns:minmax(0,1fr);--gap:6px;padding:8px 8px 10px}
  .card{padding:5px 7px 8px;border-radius:13px}
- #desk h2{height:20px;margin-bottom:4px;font-size:15px}
+ .desk h2{height:20px;margin-bottom:4px;font-size:15px}
  .service:nth-child(n+4){display:none}
  .choice{width:38px;height:32px}
  .service{height:37px;grid-template-columns:44px minmax(0,1fr) auto;gap:5px;padding:0 4px 0 6px}
@@ -230,7 +231,7 @@ dialog li b{color:var(--ink)}
  .frame{grid-template-columns:76px minmax(0,1fr) 76px;height:112px;gap:6px}
  .lamp{flex-direction:row}
  .lamp i{width:22px;height:22px}
- #bays{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .bays{grid-template-columns:repeat(4,minmax(0,1fr))}
  .bay{display:flex;flex-direction:column;height:auto;gap:4px;padding:5px 5px 8px;align-items:stretch}
  .bay .plate{position:absolute;width:22px;height:22px;font-size:14px;border-radius:6px}
  .bay .to{display:block;height:40px;padding-top:25px;position:relative}
@@ -245,7 +246,7 @@ dialog li b{color:var(--ink)}
  body:not(.free) #dock{bottom:calc(var(--desk,232px) + 56px)}
 }
 @media(max-height:560px) and (min-width:761px){
- #desk{zoom:.66}
+ .desk{zoom:.66}
  #free,#cams{--k:.67;zoom:.67}
 }
 @media(prefers-reduced-motion:no-preference){
@@ -280,7 +281,7 @@ dialog li b{color:var(--ink)}
 }
 
 /* Network editor */
-body:not(.free) .sandbox,.free .title,.free .score,.free #markers,.free #desk,.free #free,.free #cams{display:none}
+body:not(.manned) #yard-desk,body:not(.free) .sandbox,.free .title,.free .score,.free #markers,.free #desk,.free #free,.free #cams{display:none}
 #guides,#devices{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
 /* Ride views draw these in 3D, so the buttons only catch clicks. */
 .riding #devices .marker:not(:focus-visible){opacity:0}
@@ -305,13 +306,13 @@ button:disabled{opacity:.32;pointer-events:none}
 #toolbox #tool-run{background:#78db9e;border:2px solid var(--ink);box-shadow:inset 0 -4px #3cb77e;margin-left:4px}
 #toolbox #tool-run.selected{background:#ff8970;box-shadow:inset 0 -4px #de5844}
 #toolbox button:not(.selected):hover{filter:brightness(1.08)}
-#structures[hidden],#views[hidden],#views [hidden],.riding #toolbox button:not(#tool-run){display:none}
+#structures[hidden],#platforms[hidden],#views[hidden],#views [hidden],:is(.riding,.manned) #toolbox button:not(#tool-run){display:none}
 @media(min-width:681px){
- .riding #dock{flex-flow:row wrap;justify-content:center;width:max-content}
- .riding #tip{position:absolute;bottom:calc(100% + 10px)}
- .riding #toolbox button{height:44px;flex-direction:row;min-width:0;padding:0 13px;margin:0;font-size:16px;gap:7px}
+ :is(.riding,.manned) #dock{flex-flow:row wrap;justify-content:center;width:max-content}
+ :is(.riding,.manned) #tip{position:absolute;bottom:calc(100% + 10px)}
+ :is(.riding,.manned) #toolbox button{height:44px;flex-direction:row;min-width:0;padding:0 13px;margin:0;font-size:16px;gap:7px}
 }
-#structures button,#views button{height:44px;padding:0 13px;font-size:16px;min-width:0;flex-direction:row;gap:7px}
+#structures button,#platforms button,#views button{height:44px;padding:0 13px;font-size:16px;min-width:0;flex-direction:row;gap:7px}
 #structures svg,#views svg{width:22px;height:22px}
 #stock{max-width:calc(100vw - 190px)}
 #stock[hidden],.shelf[hidden],.shelf#engines:not([hidden])~#uncouple,.shelf#engines:not([hidden])~#join{display:none}
@@ -340,7 +341,7 @@ button:disabled{opacity:.32;pointer-events:none}
  .free .zoom{bottom:12px}
 }
 @media(max-width:680px){
- .riding #toolbox{display:flex}
+ :is(.riding,.manned) #toolbox{display:flex}
  #horn span{display:none}
  #structures button,#views button{padding:0 9px;font-size:14px;gap:5px}
  #stock{max-width:94vw;flex-wrap:wrap;justify-content:center}
@@ -365,6 +366,23 @@ button:disabled{opacity:.32;pointer-events:none}
  .free #toolbox{zoom:.61;display:flex}
  .yard-title,.yard-actions{zoom:.66}
  .yard-actions{top:0;left:50%;transform:translateX(-50%)}
+}
+
+/* Free build with the stationmaster's desk */
+#platforms span{font:600 16px Fredoka,sans-serif;padding:0 8px 0 10px}
+#platforms button{min-width:46px;justify-content:center}
+.to img{width:38px;height:29px;object-fit:contain;flex-shrink:0;border-bottom:3px solid var(--line);margin-bottom:1px}
+.service .to b,.bay .to b{overflow:hidden;text-overflow:ellipsis}
+.desk h2 .auto{border:2px solid #dbd0b9;background:#f3ecd9}
+.desk h2 .auto.selected{background:var(--sun);border-color:var(--ink)}
+.riding #devices .whistle{opacity:1}
+#devices .plate{z-index:0}
+.free.manned #dock,.free.manned #help,.free.manned .zoom{bottom:calc((var(--desk,232px) + 12px)/var(--k,1))}
+@media(max-width:760px){
+ .bay .to img{display:none}
+ #yard-desk .bays{grid-template-columns:repeat(var(--count,4),minmax(0,1fr))}
+ .service .to img{width:30px;height:23px}
+ .free.manned :is(#help,.zoom){display:none}
 }
 
 /* Title screen */

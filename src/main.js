@@ -2,6 +2,7 @@ import './game.css'
 import {Station,places,platformZ,mainZ,platformEnd,home,length,lineZ,trainZ,advance,trains,freight} from './station.js'
 import {World} from './world.js'
 import {icon} from './icons.js'
+import {put,setTitle,element} from './dom.js'
 import {Sound,voice} from './sound.js'
 import {Editor} from './editor.js'
 import {savedDay,saveDay} from './progress.js'
@@ -73,16 +74,6 @@ function events(type,t){
     case 'delayed':tone(420,.2,330);notice('The '+name(t)+' train is running late. Now due '+clock(t.due),4200);break
     case 'late':tone(250,.43,105);notice('The '+name(t)+' train is running late');break
   }
-}
-function setTitle(el,s){if(el.title!==s){el.title=s;el.setAttribute('aria-label',s)}}
-// Only touch the page when something has changed.
-function put(el,html){if(el.shown!==html){el.shown=html;el.innerHTML=html}}
-function element(tag,cls,html='',root=null){
-  const el=document.createElement(tag)
-  el.className=cls
-  el.innerHTML=html
-  root?.append(el)
-  return el
 }
 function marker(cls,html,title,action){
   const m=element(action?'button':'div','marker '+cls,html,$('markers'))
@@ -262,10 +253,16 @@ function hud(){
   plates.forEach((el,p)=>world.place(el,-platformEnd+.5,[-5.5,.35,1.65,6.95][p],.5))
   homes.forEach((el,i)=>world.place(el,sides[i].dir*(home+.4),i?-2:4,0,i?-28:-4))
 }
+let deskTime=0
 function update(){
   if(dirty||world.dirty)hud()
-  drawDesk()
-  drawDiagram()
+  // With light graphics the desk follows ten times a second, and at once after a tap.
+  const now=performance.now()
+  if(dirty||world.dirty||!world.quality.level||now-deskTime>=95){
+    deskTime=now
+    drawDesk()
+    drawDiagram()
+  }
   put($('time'),clock(game.elapsed))
   world.air=atmosphere(game,sky)
   put($('day'),icon(world.air.rain>.25?'rain':world.air.dark>.3?'moon':'sun')+'Day '+game.day)
@@ -375,7 +372,7 @@ function showInstall(){
 }
 function install(){
   if(way()==='prompt')return ask()
-  modal('Install Pine Valley','<p>Your browser adds games from its own menu.</p><ol>'+(way()==='apple'?
+  modal('Install Station Master','<p>Your browser adds games from its own menu.</p><ol>'+(way()==='apple'?
     '<li>Tap <b>Share</b>. If you cannot see it, look in the <b>•••</b> menu.</li><li>Choose <b>Add to Home Screen</b>. You may need to scroll down.</li><li>Tap <b>Add</b>.</li>':
     '<li>Open the browser menu.</li><li>Choose <b>Install</b> or <b>Add to Home screen</b>.</li>')+
     '</ol>'+(way()==='apple'?'<p>The installed game keeps its own progress, so it starts from day 1.</p>':''),[['Got it']])
@@ -384,8 +381,10 @@ function timetable(){
   const state=t=>t.phase==='scheduled'?'Due '+clock(t.due):t.phase==='approach'?'Approaching':t.phase==='entering'?'Arriving':t.phase==='platform'?'At platform '+(t.route+1):t.late?'Left late':'Left on time'
   modal('Timetable',game.trains.map(t=>'<div class="row d'+t.to+'">'+symbol(t.to)+'<span>'+clock(t.leaves)+'  '+name(t)+(t.express?' express':'')+'</span><small>'+state(t)+'</small></div>').join(''),[['Back to the station']])
 }
+// Shown when the game has changed to lighter graphics by itself.
+const graphics=()=>world.quality.level?'<p>Light graphics are on, for a smoother ride on this device.</p>':''
 function menu(){
-  modal('Game menu','<p>Day '+game.day+' • '+game.departed+' of '+game.goal+' trains sent</p>',[
+  modal('Game menu','<p>Day '+game.day+' • '+game.departed+' of '+game.goal+' trains sent</p>'+graphics(),[
     ['Back to the station'],['How to play',help,true],['Title screen',showHome,true],['Light and weather: '+skies[sky].toLowerCase(),chooseSky,true],['Restart day',()=>modal('Restart day?','<p>Your departures for this day will reset.</p>',[['Restart',()=>start(game.day)],['Cancel',null,true]]),true],
     ...(game.day>1?[['Start again from day 1',()=>modal('Start again from day 1?','<p>You are on day '+game.day+'. This replaces your saved day.</p>',[['Start again',()=>{saveDay(1);start(1)}],['Cancel',null,true]]),true]]:[])
   ])
@@ -416,16 +415,17 @@ function controls(){
   $('install').innerHTML=icon('install')+'Install'
   $('install').onclick=install
   watch(done=>{
-    if(done)notice('Pine Valley is installed')
+    if(done)notice('Station Master is installed')
     showInstall()
   })
   showInstall()
   const setSpeed=n=>{speed=n;$('speed').textContent=speed+'×'}
   const close=()=>{dialog.close();$('notice').textContent=''}
   let lastSpeed
-  editor=new Editor(world,{close,tone,audio,notice,modal,speed:setSpeed,back(){
+  editor=new Editor(world,{close,tone,audio,notice,modal,graphics,speed:setSpeed,back(){
     setSpeed(lastSpeed)
     canvas.style.cursor=''
+    $('tip').shown=null
     dirty=true
   }})
   $('free').onclick=()=>{lastSpeed=speed;audio.hush();editor.enter()}
@@ -490,6 +490,13 @@ async function init(){
   showHome()
   let before=performance.now(),lastDraw=0
   function frame(now){
+    const gap=now-before,{quality}=world
+    if(!quality.due(gap)){
+      requestAnimationFrame(frame)
+      return
+    }
+    const busy=!document.hidden&&!dialog.open&&(world.free?editor.running:!paused&&game.started)
+    if(quality.watch(gap,busy))world.simplify()
     const dt=Math.min((now-before)/1000,.2)
     before=now
     if(world.free){

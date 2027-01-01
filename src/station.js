@@ -82,7 +82,7 @@ const fliers=[6,3,10,12]
 const closedFor=15,delay=8
 export const standing=[-5.4,.3,1.7,6.9]
 const pace=2.3
-function stroll(p,dt){
+export function stroll(p,dt){
   if(p.delay>0){p.delay-=dt;return}
   let left=pace*dt
   while(p.path.length&&left>0){
@@ -95,6 +95,18 @@ function stroll(p,dt){
     }
   }
 }
+
+// Where the passengers for a train wait along its platform.
+export const spot=(i,count,platform)=>[bridgeX((i-(count-1)/2)*.84),floorY,standing[platform]+(i%2)*.24]
+// Passengers leaving the booking hall, and those getting off a train on their way to it.
+export const travellers=(count,look)=>Array.from({length:count},(_,i)=>({
+  at:[hall[0]+(i%3-1)*.24,floorY,hall[1]],path:[],delay:.3+i*.38,look:look*5+i*3,state:'walk'
+}))
+export const leavers=(count,platform,look)=>Array.from({length:count},(_,i)=>{
+  const from=[(i-2)*1.3,floorY,platformZ[platform]],step=[from[0],floorY,standing[platform]]
+  return {at:from,path:[step,...walkway(step,[hall[0],floorY,hall[1]])],delay:.15+i*.28,look:look*3+i*7}
+})
+export const direct=(people,platform)=>people.forEach((p,i)=>{p.path=walkway(p.at,spot(i,people.length,platform));p.state='walk'})
 
 export class Station {
   constructor(day=1,onEvent=()=>{}){
@@ -185,11 +197,8 @@ export class Station {
     t.platform=platform
     t.moved=false
     this.started=true
-    const spot=i=>[bridgeX((i-(t.count-1)/2)*.84),floorY,standing[platform]+(i%2)*.24]
-    if(!t.people.length)t.people=Array.from({length:t.count},(_,i)=>({
-      at:[hall[0]+(i%3-1)*.24,floorY,hall[1]],path:[],delay:.3+i*.38,look:t.id*5+i*3,state:'walk'
-    }))
-    t.people.forEach((p,i)=>{p.path=walkway(p.at,spot(i));p.state='walk'})
+    if(!t.people.length)t.people=travellers(t.count,t.id)
+    direct(t.people,platform)
     this.onEvent('announce',t)
     return true
   }
@@ -281,7 +290,7 @@ export class Station {
         if(stopped){
           t.phase='platform'
           t.locked=false
-          if(t.count)this.alight(t)
+          if(t.count)this.visitors.push(...leavers(3+t.id%3,t.route,t.id))
           this.onEvent('arrive',t)
         }
       }else if(t.phase==='platform'){
@@ -315,13 +324,6 @@ export class Station {
     if(this.closing){
       this.closing-=dt
       if(this.closing<=0)this.end='won'
-    }
-  }
-  alight(t){
-    const z=platformZ[t.route]
-    for(let i=0;i<3+t.id%3;i++){
-      const from=[(i-2)*1.3,floorY,z],step=[from[0],floorY,standing[t.route]]
-      this.visitors.push({at:from,path:[step,...walkway(step,[hall[0],floorY,hall[1]])],delay:.15+i*.28,look:t.id*3+i*7})
     }
   }
 }

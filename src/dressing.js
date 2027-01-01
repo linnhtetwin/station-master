@@ -75,7 +75,8 @@ function dial(radius){
   bake(fixed)
   const hand=(length,width,color,z)=>{
     const h=new T.Group()
-    box(h,color,0,length*.42,z,width,length,.012)
+    // Too small for a visible shadow, and always moving.
+    box(h,color,0,length*.42,z,width,length,.012).castShadow=false
     g.add(h)
     return h
   }
@@ -93,13 +94,14 @@ function dial(radius){
   return g
 }
 export class Dressing {
-  constructor(scene){
+  constructor(scene,count=4){
+    const further=islands.slice(0,Math.floor(count/2))
     const fixed=new T.Group(),moving=new T.Group(),glass=new T.Group()
     scene.add(fixed,moving)
     // Glass canopies along platform 1, and a shelter at the quiet end of the island
     // where it cannot hide a train from above.
     for(const roof of roofs.slice(0,2))this.canopy(fixed,glass,...roof)
-    for(const z of islands)this.shelter(fixed,glass,z)
+    for(const z of further)this.shelter(fixed,glass,z)
     this.clocks=[]
     const clock=(radius,x,y,z,turn=0)=>{
       const d=dial(radius)
@@ -121,14 +123,14 @@ export class Dressing {
     // A clock on the canopy post, for platform 1.
     for(const s of [-1,1])clock(.21,-1.65+s*.08,1.3,-5.05,s*pi/2)
     // Island name board and the post with the two departure signs and a clock.
-    for(const z of islands){
+    for(const z of further){
       for(const s of [-1,1])box(fixed,green,1.35+s*.8,floorY+.42,z,.08,.86,.08)
       name(1.7,.36,1.35,floorY+.92,z,true)
       cylinder(fixed,green,-1.85,1.15,z,.05,.07,1.7)
       box(fixed,green,-1.85,1.98,z,.07,.07,2.3)
       for(const s of [-1,1])clock(.21,-1.85+s*.09,1.27,z,s*pi/2)
     }
-    this.signs=[[-1.75,1.6,-5.72,1.2],[-1.85,1.72,.38,1.06],[-1.85,1.72,1.62,1.06],[-1.85,1.72,islands[1]-.62,1.06]].map(([x,y,z,w])=>{
+    this.signs=[[-1.75,1.6,-5.72,1.2],[-1.85,1.72,.38,1.06],[-1.85,1.72,1.62,1.06],[-1.85,1.72,islands[1]-.62,1.06]].slice(0,count).map(([x,y,z,w])=>{
       const h=.36,b=board(w,h,departures,true)
       b.position.set(x,y,z)
       b.rotation.y=-pi/2
@@ -138,7 +140,7 @@ export class Dressing {
       return b
     })
     // Flower tubs at the platform ends.
-    for(const [x,z] of [[-5.85,-4.95],...islands.map(z=>[2.9,z]),[5.75,-4.95]]){
+    for(const [x,z] of [[-5.85,-4.95],...further.map(z=>[2.9,z]),[5.75,-4.95]]){
       box(fixed,0x8d5543,x,floorY+.13,z,.6,.26,.34)
       for(let i=0;i<5;i++){
         const a=x+(i-2)*.115
@@ -185,8 +187,8 @@ export class Dressing {
       for(const s of [-1,1])box(fixed,green,x,1.95,z+s*.27,.05,.05,.62).rotation.x=-s*.6
     }
   }
-  draw(game,lit){
+  draw(game,lit,describe=sign){
     for(const c of this.clocks)c.set(game.opens+game.elapsed/2,lit)
-    this.signs.forEach((s,p)=>s.show(p,...sign(game,p)))
+    this.signs.forEach((s,p)=>s.show(p,...describe(game,p)))
   }
 }

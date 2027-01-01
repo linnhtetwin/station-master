@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Pine Valley",
-  "short_name": "Pine Valley",
+  "name": "Station Master",
+  "short_name": "Station Master",
   "description": "Announce platforms, set the signals and send the trains off on time.",
   "lang": "en",
   "start_url": "/",

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Network,Traffic,cell,half,joint,level,location} from '../src/network.js'
-import {junction,pass} from '../src/layouts.js'
+import {junction,pass} from './fixtures.js'
 
 const right=()=>{
   const net=new Network(),up=[[8,7,3],[9,7,2],[10,7,1],[11,7,0]]

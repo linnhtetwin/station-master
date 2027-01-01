@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cell,Network,Traffic,example,mountain} from '../src/network.js'
-import {junction,pass} from '../src/layouts.js'
+import {cell,Network,Traffic} from '../src/network.js'
+import {example,mountain} from './fixtures.js'
+import {junction,pass} from './fixtures.js'
 
 const at=cell(8,7),ring=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]]
 const spot=i=>cell(8+ring[i][0],7+ring[i][1])

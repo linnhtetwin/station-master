@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',args:['--enable-unsafe-swiftshader']})
 const phone={hasTouch:true,isMobile:true}
 const load=async page=>{
-  await page.goto(new URL('../Pine Valley.html',import.meta.url).href)
+  await page.goto(new URL('../Station Master.html',import.meta.url).href)
   await page.waitForSelector('#loading',{state:'detached',timeout:60000})
 }
 const open=async(width,height,options={})=>{

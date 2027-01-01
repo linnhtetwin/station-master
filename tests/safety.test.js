@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cell,Network,Traffic,vehicles,muster,example} from '../src/network.js'
+import {cell,Network,Traffic,vehicles,muster} from '../src/network.js'
+import {example} from './fixtures.js'
 
 const place=(net,id,cars)=>{net.train(id,0);net.engines.get(id).cars=Array(cars).fill(0)}
 function run(net,seconds){

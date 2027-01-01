@@ -1,6 +1,9 @@
-import {Network,Traffic,example,mountain,roadside,location,level,floor,top,roster,carriages,longest,muster,rearEngine,innerEngine} from './network.js'
-import {Yard,portraits} from './yard.js'
-import {junction,pass} from './layouts.js'
+import {Network,Traffic,coords,fit,vehicles,roadside,location,level,floor,top,roster,carriages,longest,muster,rearEngine,innerEngine} from './network.js'
+import {Yard,portraits,toWorld} from './yard.js'
+import {blank,example,mountain,junction,pass} from './layouts.js'
+import {Signalbox,title} from './signalbox.js'
+import {Desk,hint,sendKeys} from './desk.js'
+import {Stand} from './stand.js'
 import {voice} from './sound.js'
 import {Ride} from './ride.js'
 import {icon} from './icons.js'
@@ -15,7 +18,7 @@ const hints={
   bridge:'',
   switch:'Start on a track and draw a branch. Tap its arrow to switch.',
   train:'Pick an engine and tap a rail',
-  station:'Tap a track to add a two-second station stop',
+  station:'Choose 1 to 4 platforms. Tap the map to move the station',
   erase:'Tap to remove a train, light, station or section of track',
   pan:'Drag to move the map. Scroll or use + to zoom.'
 }
@@ -34,7 +37,7 @@ export class Editor {
   constructor(world,ui){
     this.world=world
     this.ui=ui
-    this.net=new Network()
+    this.net=blank()
     this.undo=[]
     this.redo=[]
     this.mode='track'
@@ -49,7 +52,8 @@ export class Editor {
     this.saved=true
     try{
       const json=localStorage.getItem(storageKey)
-      if(json)this.net=Network.read(json)
+      const saved=json&&Network.read(json)
+      if(saved&&(saved.links.size||saved.station))this.net=saved
     }catch{this.saved=false}
     this.safe=true
     try{this.safe=localStorage.getItem(crashKey)!=='on'}catch{}
@@ -64,10 +68,31 @@ export class Editor {
       $(name).innerHTML=icon(name)
       $(name).onclick=()=>this.history(name)
     }
-    for(const [id,glyph,name] of [['view-map','flag','Map'],['view-follow','loco','Follow'],['view-cab','cab','Cab'],['next-train','arrow','Next train']]){
+    for(const [id,glyph,name] of [['view-map','flag','Map'],['view-follow','loco','Follow'],['view-cab','cab','Cab'],['view-stand','station','Platform'],['next-train','arrow','Next train']]){
       $(id).innerHTML=icon(glyph)+name
       $(id).onclick=()=>id==='next-train'?this.view(this.world.ride.view,(this.world.ride.train+1)%this.sim.trains.length):this.view(id.slice(5))
     }
+    this.count=this.net.station?.count??4
+    $('platforms').innerHTML='<span>Platforms</span>'
+    for(let n=1;n<5;n++){
+      const btn=document.createElement('button')
+      btn.id='platforms-'+n
+      btn.textContent=n
+      btn.title=n+(n>1?' platforms':' platform')
+      btn.setAttribute('aria-label',btn.title)
+      btn.onclick=()=>this.resize(n)
+      $('platforms').append(btn)
+    }
+    this.assisted=false
+    this.desk=new Desk($('yard-desk'),$('devices'),{
+      announce:(t,p)=>this.order(box=>{const problem=box.announce(t,p);if(!problem)this.say(t);return problem}),
+      admit:side=>this.order(box=>box.admit(side)),
+      send:p=>this.order(box=>box.send(p)),
+      auto:()=>this.order(box=>{
+        box.auto=this.assisted=!this.assisted
+        this.ui.notice(box.auto?'The assistant is working the desk':'The desk is yours')
+      })
+    })
     for(const [id,[glyph,name]] of Object.entries(structures)){
       const btn=document.createElement('button')
       btn.id='build-'+id
@@ -90,12 +115,44 @@ export class Editor {
       }catch{this.ui.modal('Cannot open layout','<p>Choose a JSON layout exported from Free build.</p>',[['OK']])}
     }
   }
-  // Views: map, follow and cab. The other two put the camera at track level.
+  get box(){return this.sim?.box??null}
+  // Carry out an instruction from the desk, and say why when it is not possible.
+  order(fn){
+    if(!this.box)return
+    this.paused=false
+    const problem=fn(this.box)
+    if(problem){this.ui.tone(190,.16,150);this.ui.notice(problem)}
+    this.world.dirty=true
+    this.status()
+  }
+  say(t){
+    this.ui.audio.chime()
+    this.ui.audio.say('The '+title(t)+' will arrive at platform '+['one','two','three','four'][t.platform]+'.')
+  }
+  station(type,t){
+    const {audio,tone}=this.ui
+    if(type==='bell')audio.bell(t.side?1.26:1)
+    else if(type==='signal')tone(480,.13,740)
+    else if(type==='arrive')tone(300,.25,210)
+    else if(type==='ready')tone(780,.16,1040)
+    else if(type==='depart'){
+      audio.whistle()
+      setTimeout(()=>{if(this.sim?.trains.includes(t))audio.horn(voice(roster[t.kind][0]),.5)},650)
+    }
+    this.status()
+  }
+  // Views: map, follow, cab and platform. The others put the camera at track level.
   view(name,train=this.world.ride?.train??0){
     const w=this.world
     if(name==='map')w.ride=null
+    else if(name==='stand'){
+      // Choosing it again walks on to the next platform.
+      const p=w.ride?.view==='stand'?(w.ride.platform+1)%this.net.station.count:0
+      if(!w.ride)this.ui.notice('Drag to look around • Scroll to look closer')
+      w.ride=new Stand(p,toWorld(this.net.station))
+    }
     else{
-      if(!w.ride){
+      if(!w.ride||w.ride.view==='stand'){
         w.ride=new Ride()
         this.ui.notice('Drag to look around • Scroll to move closer')
       }
@@ -108,19 +165,21 @@ export class Editor {
   }
   enter(){
     this.world.free=true
+    document.body.classList.add('free')
     this.world.reset()
     if(!this.yard){
       this.yard=new Yard(this.world,$('guides'))
       this.stable()
     }
-    document.body.classList.add('free')
     this.ui.close()
     this.ui.speed(1)
     this.refresh()
+    if(!this.net.station)this.ui.notice('Choose Station to add Pine Valley to this railway')
   }
   stable(){
     const stock=[...roster,...carriages.slice(0,innerEngine)]
-    portraits(stock).forEach((src,i)=>{
+    this.faces=portraits(stock)
+    this.faces.forEach((src,i)=>{
       const btn=document.createElement('button'),img=new Image()
       const car=i-roster.length
       img.src=src
@@ -151,6 +210,10 @@ export class Editor {
     const engine=trial.engines.get(id),wanted=engine.cars.length
     if(wanted>(this.net.engines.get(id)?.cars.length??0)&&muster(trial,id,engine).cars.length<wanted){
       this.ui.notice('Lay more track to fit another carriage')
+      return false
+    }
+    if(trial.shared()&&!this.net.shared()){
+      this.ui.notice('Each platform has room for one train')
       return false
     }
     if(new Traffic(trial).crowded()&&!new Traffic(this.net).crowded()){
@@ -195,8 +258,9 @@ export class Editor {
     this.view('map')
     this.sim=null
     this.anchor=this.hover=this.press=null
+    this.outlook=null
     this.world.free=false
-    document.body.classList.remove('free')
+    document.body.classList.remove('free','manned')
     this.world.reset()
     this.ui.back()
   }
@@ -235,7 +299,7 @@ export class Editor {
       ['Export layout',()=>{
         const link=document.createElement('a')
         link.href=URL.createObjectURL(new Blob([this.net.serialize()],{type:'application/json'}))
-        link.download='Pine Valley Railway.json'
+        link.download='Station Master Railway.json'
         link.click()
         setTimeout(()=>URL.revokeObjectURL(link.href),1000)
         this.ui.close()
@@ -245,7 +309,7 @@ export class Editor {
       ['Try bridges and tunnels',()=>this.replace(mountain()),true],
       ['Grand junction (6 trains)',()=>this.replace(junction()),true],
       ['Mountain pass (6 trains)',()=>this.replace(pass()),true],
-      ['New blank map',()=>this.replace(new Network()),true]
+      ['New blank map',()=>this.replace(blank()),true]
     ])
   }
   help(){
@@ -253,21 +317,22 @@ export class Editor {
       '<p>Draw tracks between dots. Tap the last dot again or press Esc to finish. Drag with the right mouse button to pan.</p>'+
       '<p>Draw a branch from a rail to make a switch. Tap its arrow to choose between the two exits. Trains joining from a branch always carry on forwards. Two lines that cross straight over each other need no switch. Diagonals crossing between dots stay separate.</p>'+
       '<p>Bridge has three pieces. Overpass climbs over other track and comes back down, and needs at least seven dots. Raised track stays up high. Tunnel runs through a hill.</p>'+
-      '<p>Place lights and stations on rails. Red stops trains in either direction until you turn the light green. Stations hold each arrival for two seconds.</p>'+
+      '<p>There is one station. Station moves it and sets how many platforms it has, from one to four. The points and signals lay themselves out to match. Join your track to its west and east ends. Lights go anywhere else on the rails, and red stops trains in either direction.</p>'+
+      '<p>Choose Run to open the station. Every train that reaches it waits for you: pick a platform, tap the west or east signal, and tap Send when it is ready. Auto lets an assistant do it while you ride along. Keys are the platform numbers, A and D, and Z, X, C and V.'+
       '<p>Trains wait for each other at junctions. If two meet head-on, one backs away. You can allow crashes in the game menu.</p>'+
-      '<p>Choose Train, pick an engine and tap a rail. Then pick carriages to couple behind it, or an engine for the rear. An engine placed right beside a train couples to it. Join connects the chosen train to the one next to it. Tap the train again to turn it. Tap another train to select it, or pick a different engine and tap a train to swap its engine. Then choose Run. Trains back out of dead ends. Tap a moving train, or press C, to ride along. Follow trails the train and Cab shows the view from the front. Press H for the horn. Space pauses. Stop returns them to their starting positions.</p>'+
+      '<p>Choose Train, pick an engine and tap a rail. Then pick carriages to couple behind it, or an engine for the rear. An engine placed right beside a train couples to it. Join connects the chosen train to the one next to it. Tap the train again to turn it. Tap another train to select it, or pick a different engine and tap a train to swap its engine. Then choose Run. Trains back out of dead ends. Tap a moving train, or press L, to ride along. Follow trails the train, Cab shows the view from the front and Platform lets you stand at the station. Press H for the horn. Space pauses. Stop returns them to their starting positions.</p>'+
       '<p>Erase removes items and tunnels before rails. Undo and redo work in build mode. Layouts lets you try an example or keep copies of your network.</p>',
       [['Got it']])
   }
   menu(){
-    this.ui.modal('Free build','<p>'+this.net.links.size+' track points · '+this.net.engines.size+' trains · '+this.net.signals.size+' lights · '+this.net.points.size+' switches</p>',[
+    this.ui.modal('Free build','<p>'+this.net.links.size+' track points · '+this.net.engines.size+' trains · '+this.net.signals.size+' lights · '+this.net.points.size+' switches</p>'+this.ui.graphics(),[
       ['Back to map'],[this.safe?'Allow crashes':'Prevent crashes',()=>{
         this.safe=!this.safe
         if(this.sim)this.sim.safe=this.safe
         try{localStorage.setItem(crashKey,this.safe?'off':'on')}catch{}
         this.ui.close()
         this.ui.notice(this.safe?'Trains now wait for each other':'Trains can now crash')
-      },true],['Railway layouts',()=>this.layouts(),true],['How to play',()=>this.help(),true],['Return to Pine Valley',()=>this.leave(),true]
+      },true],['Railway layouts',()=>this.layouts(),true],['How to play',()=>this.help(),true],['Return to the station',()=>this.leave(),true]
     ])
   }
   select(tool){
@@ -279,7 +344,21 @@ export class Editor {
     this.paused=false
     this.anchor=this.hover=this.press=null
     this.view('map')
+    this.man()
     this.refresh(false)
+  }
+  // The desk takes the lower part of the screen while the station is open.
+  man(){
+    const w=this.world
+    if(document.body.classList.toggle('manned',!!this.box)===!!this.outlook)return
+    if(this.box){
+      this.outlook={cx:w.cx,cz:w.cz,zoom:w.zoom}
+      w.reset()
+    }else{
+      Object.assign(w,this.outlook)
+      this.outlook=null
+      w.resize()
+    }
   }
   toggleRun(){
     if(this.sim){this.select(this.mode);return}
@@ -290,9 +369,14 @@ export class Editor {
     }
     this.anchor=this.hover=this.press=null
     this.sim=new Traffic(this.net,this.safe)
+    if(this.net.station){
+      new Signalbox(this.sim,(type,t)=>this.station(type,t)).auto=this.assisted
+      this.man()
+    }
     this.heard=0
     this.fresh=true
     this.paused=false
+    this.yard.join()
     this.refresh(false)
   }
   pause(){
@@ -333,22 +417,54 @@ export class Editor {
       this.guide()
       return
     }
+    if(tool==='station'){this.found(id);return}
+    if(tool==='erase'&&n.owner(id)===null&&(n.covers(id)||n.swept(id)||n.station?.nodes.has(id))){
+      this.edit(()=>n.demolish())
+      this.ui.notice('Station removed. Undo brings it back')
+      return
+    }
     if(!n.links.has(id)){this.ui.notice('Select a point on the rails');return}
     if(tool==='train'){this.shunt(id);return}
-    if(tool==='station'&&(level(id)%top||n.tunnels.has(id))){this.ui.notice('Stations need level track in the open');return}
+    if(tool==='signal'&&n.station?.nodes.has(id)){this.ui.notice('The station has its own signals');return}
     this.edit(()=>{
       if(tool==='signal')n.signals.set(id,n.signals.has(id)?!n.signals.get(id):false)
-      if(tool==='station')n.stops.has(id)?n.stops.delete(id):n.stops.add(id)
       if(tool==='erase'){
         const train=n.owner(id)
         train===null?n.erase(id):n.engines.delete(train)
       }
     })
   }
+  // The points, signals and desk follow from the number of platforms.
+  resize(count){
+    this.count=count
+    if(this.net.station&&this.net.station.count!==count){
+      const trial=Network.read(this.net.serialize())
+      try{trial.platforms(count)}
+      catch(e){this.count=this.net.station.count;this.ui.notice(e.message);return}
+      if(new Traffic(trial).crowded()&&!new Traffic(this.net).crowded()){this.count=this.net.station.count;this.ui.notice('A train is in the way here');return}
+      this.edit(()=>{this.net=trial})
+    }
+    this.status()
+  }
+  // There is one station, so placing it again moves it.
+  found(id){
+    const trial=Network.read(this.net.serialize()),moved=!!trial.station
+    try{const count=trial.station?.count??this.count
+      trial.settleStation(...fit(...coords(id),count),count)}
+    catch(e){this.ui.notice(e.message);return}
+    if(new Traffic(trial).crowded()&&!new Traffic(this.net).crowded()){this.ui.notice('A train is in the way here');return}
+    if(trial.serialize()===this.net.serialize())return
+    this.edit(()=>{this.net=trial})
+    this.ui.notice(moved?'Station moved':'Join your track to the west and east ends')
+  }
   // Place a train, swap its engine for a newly picked one, select it, or turn it.
   shunt(point){
     const owner=this.net.owner(point)
     if(owner===null){
+      if(this.net.station?.nodes.has(point)&&!this.net.station.lines.some(line=>line.includes(point))){
+        this.ui.notice('Place trains at a platform or out on the line')
+        return
+      }
       // An engine placed right beside a train couples to it.
       const train=this.net.nearby([point],1)
       if(train!==null&&this.net.engines.get(train).cars.length<longest){
@@ -408,7 +524,7 @@ export class Editor {
       if(e.button===2)this.cancel()
       else if(this.sim&&!p.moved&&e.button===0){
         const train=this.yard.hit(this.net,this.sim,e.clientX,e.clientY)
-        if(train!==null)this.view(this.world.ride?.view??'follow',train)
+        if(train!==null)this.view(this.world.ride?.view==='cab'?'cab':'follow',train)
       }
       return
     }
@@ -434,14 +550,19 @@ export class Editor {
       else this.menu()
     }else if(k===' '){e.preventDefault();this.pause()}
     else if(k==='h')this.honk()
-    else if(k==='c'&&this.sim){
-      const views=['map','follow','cab']
-      this.view(views[(views.indexOf(this.world.ride?.view??'map')+1)%3])
+    else if(this.sim&&(k==='l'||k==='c'&&!this.box)){
+      const views=['map','follow','cab',...this.box?['stand']:[]]
+      this.view(views[(views.indexOf(this.world.ride?.view??'map')+1)%views.length])
+    }else if(this.box&&!e.ctrlKey&&!e.metaKey){
+      const bay=sendKeys.indexOf(k.toUpperCase()),t=this.box.waiting.find(t=>t.platform===undefined)
+      if(k>='1'&&k<=String(this.net.station.count)&&k.length===1&&t)this.desk.act.announce(t,Number(k)-1)
+      else if(k==='a'||k==='d')this.desk.act.admit(k==='d'?1:0)
+      else if(bay>=0)this.desk.act.send(bay)
     }
   }
   status(){
     const running=!!this.sim
-    $('saved').textContent=running?(this.paused?'Paused':'Running')+' • '+this.sim.visits+(this.sim.visits===1?' stop':' stops'):
+    $('saved').textContent=running?(this.paused?'Paused':'Running')+' • '+(this.box?this.box.departed+' sent':this.sim.visits+(this.sim.visits===1?' stop':' stops')):
       this.saved?'Saved locally':'Export to save'
     $('undo').disabled=running||!this.undo.length
     $('redo').disabled=running||!this.redo.length
@@ -476,18 +597,27 @@ export class Editor {
       $('build-'+id).classList.toggle('selected',this.structure===id)
       $('build-'+id).setAttribute('aria-pressed',this.structure===id)
     }
+    $('platforms').hidden=running||this.mode!=='station'
+    const count=this.net.station?.count??this.count
+    if(this.yard)this.yard.count=count
+    for(let n=1;n<5;n++){
+      $('platforms-'+n).classList.toggle('selected',n===count)
+      $('platforms-'+n).setAttribute('aria-pressed',n===count)
+    }
     const view=this.world.ride?.view??'map'
     $('views').hidden=!running
-    for(const name of ['map','follow','cab']){
+    $('view-stand').hidden=!this.box
+    $('view-stand').innerHTML=icon('station')+'Platform'+(view==='stand'?' '+(this.world.ride.platform+1):'')
+    for(const name of ['map','follow','cab','stand']){
       $('view-'+name).classList.toggle('selected',view===name)
       $('view-'+name).setAttribute('aria-pressed',view===name)
     }
-    $('next-train').hidden=!running||view==='map'||this.sim.trains.length<2
+    $('next-train').hidden=!running||['map','stand'].includes(view)||this.sim.trains.length<2
     ;[...$('engines').children].forEach((btn,kind)=>{
       btn.classList.toggle('selected',kind===this.kind)
       btn.setAttribute('aria-pressed',kind===this.kind)
     })
-    $('tip').textContent=running?(this.paused?'Paused • Space to resume':view==='map'?'Tap a train to ride along':''):
+    $('tip').textContent=running?(this.paused?'Paused • Space to resume':this.box?hint(this.box):view==='map'?'Tap a train to ride along':''):
       this.anchor!==null?'Tap the next dot • Tap the same dot to finish':
       this.mode==='bridge'?structures[this.structure][2]:
       this.mode!=='train'||this.shelf==='engines'?hints[this.mode]:
@@ -496,27 +626,27 @@ export class Editor {
   }
   refresh(rebuild=true){
     if(rebuild)this.yard.rebuild(this.net)
-    this.yard.signs(this.net)
+    this.yard.signs(this.net,this.box)
     this.status()
     // Keep the buttons that are already there, so only the changed one moves.
     const old=new Map((this.devices??[]).map(d=>[d.kind+d.id,d]))
     this.devices=[]
-    for(const [kind,items] of [['signal',this.net.signals],['switch',this.net.points]]){
+    for(const [kind,items] of [['home',this.net.station?.gates.map((id,side)=>[id,!!this.box?.green(side)])??[]],['signal',this.net.signals],['switch',this.net.points]]){
       for(const [id,value] of items){
         let device=old.get(kind+id)
         if(device)old.delete(kind+id)
         else{
           const el=document.createElement('button')
-          el.className='marker '+kind
-          el.innerHTML=kind==='signal'?'<i></i><i></i>':icon('arrow')
-          el.onclick=()=>this.activate(id,kind)
+          el.className='marker '+(kind==='home'?'signal home':kind)
+          el.innerHTML=kind!=='switch'?'<i></i><i></i>':icon('arrow')
+          el.onclick=()=>kind==='home'?this.desk.act.admit(this.net.station.gates.indexOf(id)):this.activate(id,kind)
           $('devices').append(el)
           device={el,id,kind}
         }
         const {el}=device
         device.value=value
-        if(kind==='signal')el.classList.toggle('go',value)
-        el.title=kind==='signal'?(value?'Green signal':'Red signal'):'Change switch'
+        if(kind!=='switch')el.classList.toggle('go',value)
+        el.title=kind==='home'?(id===this.net.station.gates[0]?'West':'East')+' station signal':kind==='signal'?(value?'Green signal':'Red signal'):'Change switch'
         el.setAttribute('aria-label',el.title)
         this.devices.push(device)
       }
@@ -531,6 +661,7 @@ export class Editor {
       el.style.pointerEvents=interactive?'auto':'none'
     }
   }
+  get running(){return !!this.sim&&!this.paused}
   draw(dt){
     const w=this.world
     const moving=this.sim&&!this.paused&&dt>0
@@ -546,6 +677,12 @@ export class Editor {
         ],true)
       }
     }
+    // The hint line and the station signals follow the trains.
+    const box=this.box,news=box?[hint(box),box.green(0),box.green(1)].join():''
+    if(news!==this.news){
+      this.news=news
+      if(this.sim)this.refresh(false)
+    }
     if(!moving&&!w.dirty)return
     if(w.dirty&&!w.ride){
       this.guide()
@@ -553,10 +690,10 @@ export class Editor {
         const {el,id,kind,value}=device
         const [x,z,y]=location(id)
         const hasVertical=this.net.neighbors(id).some(n=>location(n)[w.portrait?1:0]===(w.portrait?z:x))
-        const beside=kind==='signal'&&(hasVertical||this.net.points.has(id))
+        const beside=kind!=='switch'&&(hasVertical||this.net.points.has(id))
         const offset=beside?Math.min(.85,26/w.scale):0
         el.style.display=''
-        w.place(el,x+(w.portrait?0:offset),z+(w.portrait?offset:0),y,kind==='signal'?-26:0)
+        w.place(el,x+(w.portrait?0:offset),z+(w.portrait?offset:0),y,kind==='switch'?0:-26)
         if(kind==='switch'){
           const [a,b]=location(value)
           const angle=w.portrait?Math.atan2((x-a)*w.pitch,b-z):Math.atan2((b-z)*w.pitch,a-x)
@@ -574,13 +711,19 @@ export class Editor {
     if(w.dirty&&w.ride)this.guide()
     this.yard.draw(this.net,this.sim,moving?dt:0)
     if(w.ride)this.signposts()
+    const site=this.net.station
+    // With light graphics the desk follows ten times a second, and at once after a tap.
+    const now=performance.now(),follow=w.dirty||!w.quality.level||!(now-this.followed<95)
+    if(follow)this.followed=now
+    this.desk.draw(follow,box,site,w,this.faces,site&&toWorld(site),t=>vehicles(this.net,t,this.sim.rulers)[t.backward?t.cars.length:0])
+    if(box&&follow)for(const {el,id,kind} of this.devices)if(kind==='home')el.classList.toggle('can',!box.refuseEntry(site.gates.indexOf(id)))
     w.dirty=false
   }
   // The ride views have real posts and plates. Invisible buttons on top keep them clickable.
   signposts(){
-    const {ride,w,h}=this.world
+    const {ride,w,high:h}=this.world
     for(const {el,id,kind} of this.devices){
-      const [x,z,y]=location(id),post=kind==='signal'
+      const [x,z,y]=location(id),post=kind!=='switch'
       const spot=post?roadside(this.net,id):{x,z}
       const p=ride.project(spot.x,y+(post?1.28+(this.net.tunnels.has(id)?1.3:0):.18),spot.z,w,h)
       const seen=p&&p.x>-40&&p.x<w+40&&p.y>-40&&p.y<h+40
@@ -595,7 +738,7 @@ export class Editor {
   // The train whose sound is heard: the one being ridden, or the first moving one.
   listen(speed=1){
     if(!this.sim||this.paused||this.sim.crash)return null
-    const {ride}=this.world,{trains}=this.sim
+    const ride=this.world.ride?.view==='stand'?null:this.world.ride,{trains}=this.sim
     if(!trains.length)return null
     if(!ride&&!trains[this.heard]?.moving)this.heard=Math.max(0,trains.findIndex(t=>t.moving))
     const index=ride?ride.train:this.heard,train=trains[index]

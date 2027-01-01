@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Network,Traffic,longest,location,roadside,sample} from '../src/network.js'
-import {junction,pass} from '../src/layouts.js'
+import {junction,pass} from './fixtures.js'
 
 for(const [name,make] of Object.entries({junction,pass})){
   test(name+' saves, loads and places every train in full',()=>{

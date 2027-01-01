@@ -5,7 +5,7 @@ try {
   const page=await browser.newPage({viewport:{width:1366,height:768},offline:true})
   const errors=[]
   page.on('pageerror',err=>errors.push(err))
-  await page.goto(new URL('../Pine Valley.html',import.meta.url).href)
+  await page.goto(new URL('../Station Master.html',import.meta.url).href)
   await page.waitForSelector('#loading',{state:'hidden'})
   const click=id=>page.locator('#'+id).click()
   // The title screen runs a station of its own and keeps the real one waiting.
@@ -36,23 +36,23 @@ try {
   }
   // The rest of the shift starts from platform 4, with the desk still in charge.
   await page.locator('#cams button').nth(4).click()
-  assert.equal(await page.locator('.lever').count(),2)
-  assert.equal(await page.locator('.bay').count(),4)
+  assert.equal(await page.locator('#desk .lever').count(),2)
+  assert.equal(await page.locator('#desk .bay').count(),4)
   // Nothing moves until the first announcement.
   await page.waitForTimeout(500)
   assert.equal(await page.innerText('#time'),'08:00')
   await click('west')
   assert.match(await page.innerText('#notice'),/Announce a platform/)
-  await page.locator('.service').first().locator('.choice').nth(3).click()
+  await page.locator('#desk .service').first().locator('.choice').nth(3).click()
   await page.keyboard.press('1')
   await click('west')
   await page.locator('#west.go').waitFor()
   await click('speed')
   await click('speed')
   await page.locator('#east.can').click()
-  await page.locator('.bay').nth(3).locator('.send:enabled').click({timeout:30000})
+  await page.locator('#desk .bay').nth(3).locator('.send:enabled').click({timeout:30000})
   await page.waitForFunction(()=>document.getElementById('count').textContent==='1')
-  await page.locator('.bay').first().locator('.send:enabled').waitFor({timeout:30000})
+  await page.locator('#desk .bay').first().locator('.send:enabled').waitFor({timeout:30000})
   await page.keyboard.press('z')
   await page.waitForFunction(()=>document.getElementById('count').textContent==='2')
   await page.keyboard.press('Space')
@@ -72,7 +72,7 @@ try {
   await page.locator('dialog .primary').click()
   await page.waitForFunction(()=>document.getElementById('count').textContent==='0')
   await page.setViewportSize({width:390,height:844})
-  await page.locator('.service').first().locator('.choice').first().click()
+  await page.locator('#desk .service').first().locator('.choice').first().click()
   await click('west')
   await page.locator('#west.go').waitFor()
   // The corner buttons stay clear of the desk, and Free build still opens and closes.

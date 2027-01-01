@@ -69,8 +69,32 @@ export function plan(kind,a,b){
   return path.map((id,i)=>id+heights[i]*floor)
 }
 
+// The one station, with one to four platform lines running west to east. At each end
+// they sweep together into a single track, the gate. Everything is counted from the
+// middle of platform 1, and the gate lies level with the middle of the platforms.
+export const gateway=6
+export const rows=[0,1,3,4]
+export const gateRow=count=>[0,1,1,2][count-1]
+// The last row under the platforms.
+const depth=count=>[0,2,3,5][count-1]
+export function layout(x,z,count=4){
+  const at=(dx,dz)=>cell(x+dx,z+dz),gate=gateRow(count)
+  const lines=rows.slice(0,count).map(dz=>[-3,-2,-1,0,1,2,3].map(dx=>at(dx,dz)))
+  const ends=[-1,1].map(s=>({gate:at(gateway*s,gate),doors:lines.map(line=>line.at(s<0?0:-1))}))
+  const edges=lines.flatMap(line=>line.slice(1).map((id,i)=>[line[i],id]))
+  for(const {gate,doors} of ends)for(const door of doors)edges.push([gate,door])
+  return {x,z,count,ends,lines,edges,nodes:new Set(edges.flat()),gates:ends.map(e=>e.gate)}
+}
+// The nearest place where the whole station fits, clear of the river.
+export const fit=(x,z,count=4)=>[Math.max(11,Math.min(13,x)),Math.max(2,Math.min(14-depth(count),z))]
+// The sweep of points between a gate and a platform. All of them share one key, because
+// only one train at a time can use them.
+const sweep=(a,b)=>Math.abs(coords(a)[0]-coords(b)[0])>1&&!level(a)&&!level(b)
+export const pointsAt=(gate,door)=>'points'+Math.min(coords(gate)[0],coords(door)[0])
+
 export class Network {
   constructor(){
+    this.station=null
     this.links=new Map()
     this.signals=new Map()
     this.points=new Map()
@@ -82,12 +106,92 @@ export class Network {
   connect(a,b){
     if(!valid(a)||!valid(b)||!adjacent(a,b))throw Error('Invalid connection')
     if(this.neighbors(a).includes(b))return
+    this.keepout(a,b)
     this.inspect(a,b)
+    this.link(a,b)
+  }
+  link(a,b){
     for(const [node,other] of [[a,b],[b,a]]){
       const list=this.neighbors(node)
       list.push(other)
       this.links.set(node,list)
       if(list.length>2)this.settle(node,list.length===3?other:this.points.get(node))
+    }
+  }
+  // Whether a point lies under the platforms or the station building.
+  covers(id){
+    if(!this.station)return false
+    const [x,z]=coords(id),dx=x-this.station.x,dz=z-this.station.z
+    return Math.abs(dx)<=3&&dz>=-3&&dz<=depth(this.station.count)
+  }
+  // Whether the points of the station sweep across here. Raised track may pass over them.
+  swept(id){
+    if(!this.station||level(id)===top)return false
+    const [x,z]=coords(id),dx=Math.abs(x-this.station.x),dz=z-this.station.z
+    return dx>3&&dx<gateway&&dz>=0&&dz<=rows[this.station.count-1]
+  }
+  keepout(a,b){
+    if(!this.station)return
+    for(const id of [a,b]){
+      if(this.covers(id))throw Error('The station is in the way here')
+      if(this.swept(id))throw Error('Join your track to the west or east end of the station')
+    }
+  }
+  // The player's own tracks at a gate.
+  outside(gate){return this.neighbors(gate).filter(id=>!this.station.nodes.has(id))}
+  // Change the number of platforms. The gates stay where they are, so the railway stays joined.
+  platforms(count){
+    const {x,z,count:old}=this.station,to=z+gateRow(old)-gateRow(count)
+    if(fit(x,to,count)[1]!==to)throw Error('Move the station away from the edge for more platforms')
+    this.settleStation(x,to,count)
+  }
+  // Build the station, or move it with any trains standing in it.
+  settleStation(x,z,count=this.station?.count??4){
+    const old=this.station,trains=[],joints=[],kept=[],tunnels=[]
+    const plan=layout(x,z,count)
+    if(old){
+      old.lines.forEach((line,p)=>line.forEach((id,i)=>{
+        const e=this.engines.get(id)
+        if(!e)return
+        if(p>=count)throw Error('Move the train from platform '+(p+1)+' first')
+        const to=line.indexOf(e.next)
+        trains.push([plan.lines[p][i],to<0?plan.gates[i?1:0]:plan.lines[p][to],e])
+      }))
+      // Track at a gate that stays put is joined up again afterwards.
+      for(const gate of old.gates)if(plan.gates.includes(gate))for(const id of this.outside(gate)){
+        joints.push([gate,id,this.points.get(gate)===id,this.points.get(id)])
+        for(const map of [this.engines,this.signals])if(map.has(id))kept.push([map,id,map===this.engines?{...map.get(id)}:map.get(id)])
+        if(this.tunnels.has(id))tunnels.push(id)
+      }
+      this.demolish()
+    }
+    this.station=plan
+    for(const id of this.links.keys())if(plan.nodes.has(id)||this.covers(id)||this.swept(id)){
+      this.station=null
+      throw Error('Clear the track here to make room for the station')
+    }
+    for(const [a,b] of plan.edges){
+      if(!sweep(a,b))this.inspect(a,b)
+      this.link(a,b)
+    }
+    for(const [gate,id] of joints)this.link(gate,id)
+    for(const [gate,id,chosen,way] of joints){
+      if(chosen)this.settle(gate,id)
+      this.settle(id,way)
+    }
+    for(const [map,id,value] of kept)map.set(id,value)
+    tunnels.forEach(id=>this.tunnels.add(id))
+    this.stops.clear()
+    for(const [id,next,e] of trains)if(this.neighbors(id).includes(next))this.engines.set(id,{...e,next})
+  }
+  // Whether two trains stand at the same platform, where neither could leave.
+  shared(){return !!this.station?.lines.some(line=>line.filter(id=>this.engines.has(id)).length>1)}
+  demolish(){
+    const {nodes}=this.station
+    this.station=null
+    for(const id of nodes){
+      for(const map of [this.engines,this.signals])map.delete(id)
+      this.unlink(id)
     }
   }
   // Track can only pass over other track at full height.
@@ -113,6 +217,7 @@ export class Network {
   cover(id){
     if(level(id)||!this.links.has(id))throw Error('Tunnels cover track on the ground')
     if(this.neighbors(id).some(level))throw Error('Leave a gap between a tunnel and a ramp')
+    if(this.station?.nodes.has(id))throw Error('Tunnels start outside the station')
     if(this.stops.has(id))throw Error('Move the station before building a tunnel here')
     this.tunnels.add(id)
   }
@@ -128,6 +233,8 @@ export class Network {
   // The single track that a switch divides: the one with the smoothest way to all the others.
   // It depends only on the shape, so tapping the arrow never changes it.
   stem(id){
+    const gate=this.station?.gates.indexOf(id)??-1
+    if(gate>=0)return this.station.ends[gate].doors[0]
     let best=null,score=-Infinity
     for(const n of [...this.neighbors(id)].sort((a,b)=>a-b)){
       const turns=this.neighbors(id).filter(m=>m!==n).map(m=>this.alignment(id,n,m))
@@ -139,10 +246,16 @@ export class Network {
   // Two lines that cross straight over each other need no switch.
   crossing(id){
     const list=this.neighbors(id)
+    if(this.station?.nodes.has(id))return false
     return list.length%2===0&&list.every(a=>list.some(b=>this.alignment(id,a,b)>.99))
   }
   // The tracks a switch can send trains to. Three tracks always give two exits.
   exits(id){
+    // At a gate the player chooses the way out. The stationmaster sets the points inside.
+    if(this.station?.nodes.has(id)){
+      const ways=this.station.gates.includes(id)?this.outside(id).sort((a,b)=>a-b):[]
+      return ways.length>1?ways:[]
+    }
     const list=this.neighbors(id)
     if(list.length<3||this.crossing(id))return []
     const stem=this.stem(id),others=list.filter(n=>n!==stem).sort((a,b)=>a-b)
@@ -216,6 +329,10 @@ export class Network {
   }
   erase(id){
     if(this.engines.delete(id)||this.signals.delete(id)||this.stops.delete(id)||this.tunnels.delete(id))return
+    if(this.station?.nodes.has(id))return this.demolish()
+    this.unlink(id)
+  }
+  unlink(id){
     const neighbors=this.neighbors(id)
     for(const n of neighbors){
       const list=this.neighbors(n).filter(x=>x!==id)
@@ -234,6 +351,7 @@ export class Network {
     this.points.delete(id)
   }
   exit(node,from){
+    if(this.station?.gates.includes(node))return this.points.has(node)&&this.station.nodes.has(from)?this.points.get(node):this.straight(node,from)
     const preferred=this.points.get(node)
     if(preferred===undefined||preferred===from)return this.straight(node,from)
     // Trains that join from a branch carry on forwards instead of turning back up the other one.
@@ -242,6 +360,14 @@ export class Network {
   }
   // Trains joining from a branch take the straightest track ahead.
   straight(node,from){
+    const end=this.station?.ends.find(e=>e.gate===node)
+    if(end){
+      // Every train that reaches the gate goes into the station. Others go out, if they can.
+      const row=id=>Math.abs(coords(id)[1]-coords(node)[1])
+      const ahead=this.station.nodes.has(from)?this.outside(node):end.doors
+      const away=id=>this.station.nodes.has(from)&&Math.sign(coords(id)[0]-coords(node)[0])!==Math.sign(coords(node)[0]-coords(from)[0])?2:0
+      return [...ahead].sort((a,b)=>row(a)+away(a)-row(b)-away(b)||a-b)[0]??from
+    }
     const [x,z]=coords(node),[a,b]=coords(from)
     let best=from,score=-Infinity
     for(const n of this.neighbors(node))if(n!==from){
@@ -254,7 +380,9 @@ export class Network {
   serialize(){
     const edges=[]
     for(const [a,list] of this.links)for(const b of list)if(a<b)edges.push([a,b])
-    return JSON.stringify({version:1,edges,signals:[...this.signals],points:[...this.points],
+    // A fixed order, so that equal railways always give the same text.
+    edges.sort((p,q)=>p[0]-q[0]||p[1]-q[1])
+    return JSON.stringify({version:1,station:this.station&&[this.station.x,this.station.z,this.station.count],edges:edges.filter(e=>!e.every(id=>this.station?.nodes.has(id))),signals:[...this.signals],points:[...this.points].sort((p,q)=>p[0]-q[0]),
       stops:[...this.stops],tunnels:[...this.tunnels],engines:[...this.engines]})
   }
   static read(json){
@@ -264,7 +392,14 @@ export class Network {
     for(const key of ['edges','points','signals','stops','engines']){
       if(!Array.isArray(data[key])||data[key].length>width*height*4)throw Error('Invalid layout')
     }
-    for(const [a,b] of data.edges)net.connect(a,b)
+    if(data.station){
+      const [x,z,count=4]=data.station
+      if(![x,z,count].every(Number.isInteger)||count<1||count>4||fit(x,z,count).join()!==x+','+z)throw Error('Invalid station')
+      net.settleStation(x,z,count)
+    }
+    // The station lays its own track. Older layouts list it as well.
+    const own=id=>net.covers(id)||net.swept(id)||!!net.station?.nodes.has(id)
+    for(const [a,b] of data.edges)if(!own(a)||!own(b))net.connect(a,b)
     for(const [id,dest] of data.points){
       if(net.neighbors(id).length<3||!net.neighbors(id).includes(dest))throw Error('Invalid switch')
       // Older layouts can hold an arrow that points back along the entry track.
@@ -275,7 +410,7 @@ export class Network {
       net.signals.set(id,green)
     }
     for(const id of data.stops){
-      if(!net.links.has(id))throw Error('Invalid stop')
+      if(!net.links.has(id)||net.station?.nodes.has(id))throw Error('Invalid stop')
       net.stops.add(id)
     }
     const tunnels=data.tunnels??[]
@@ -290,38 +425,6 @@ export class Network {
   }
 }
 
-export function example(){
-  const n=new Network()
-  const stops=[[5,3],[15,3],[18,6],[18,8],[15,11],[5,11],[2,8],[2,6],[5,3]]
-  for(let i=1;i<stops.length;i++)n.lay(cell(...stops[i-1]),cell(...stops[i]))
-  n.lay(cell(8,3),cell(10,5))
-  n.lay(cell(10,5),cell(10,9))
-  n.lay(cell(10,9),cell(12,11))
-  n.points.set(cell(8,3),cell(9,3))
-  n.points.set(cell(12,11),cell(11,11))
-  n.engines.set(cell(5,3),{kind:0,next:cell(6,3),cars:[2,3]})
-  n.engines.set(cell(15,11),{kind:1,next:cell(14,11),cars:[0,0]})
-  n.signals.set(cell(7,3),true)
-  n.signals.set(cell(13,11),false)
-  n.stops.add(cell(18,7))
-  n.stops.add(cell(2,7))
-  n.stops.add(cell(10,7))
-  return n
-}
-
-// A figure of eight that passes over itself, with a tunnel and a river bridge.
-export function mountain(){
-  const n=new Network()
-  const line=[[10,3],[11,2],[15,2],[18,5],[18,6],[17,7],[3,7],[2,8],[2,9],[5,12],[9,12],[10,11]]
-  for(let i=1;i<line.length;i++)n.lay(cell(...line[i-1]),cell(...line[i]))
-  n.lay(cell(10,11),cell(10,3),'overpass')
-  n.lay(cell(12,2),cell(15,2),'tunnel')
-  n.engines.set(cell(13,7),{kind:8,next:cell(12,7),cars:[19,18,19,34]})
-  n.engines.set(cell(5,12),{kind:0,next:cell(6,12),cars:[2,3,10]})
-  n.stops.add(cell(18,5))
-  return n
-}
-
 // Ramps stay level beside a junction until they are clear of the other track.
 export const joint=(net,id)=>level(id)%top===0&&net.neighbors(id).length>2
 function between(net,a,b){
@@ -334,13 +437,41 @@ function crest(net,id){
   const near=net.neighbors(id).find(n=>level(n)!==level(id)&&joint(net,n))
   return near===undefined?y:y+.275*Math.sign(location(near)[2]-y)
 }
+// The tracks that shape the curve at a point. Station points count as one straight lead.
+function shape(net,id){
+  const links=net.neighbors(id),site=net.station
+  if(!site?.nodes.has(id))return links.map(n=>location(n))
+  const [x,z]=location(id),s=coords(id)[0]<site.x?1:-1
+  if(site.gates.includes(id))return [...net.outside(id).map(n=>location(n)),[x+s*spacing,z]]
+  return links.map(n=>sweep(id,n)?[x-s*spacing,z]:location(n))
+}
+// A smooth S from the gate to a platform, leaving along the line outside.
+function curve(net,gate,door,t){
+  const [u,v]=location(door),s=Math.sign(u-location(gate)[0])
+  const out=net.outside(gate)
+  let [x,z,y]=location(gate),a=s,b=0
+  if(out.length===1){
+    const [c,d]=location(out[0])
+    a=x+s*spacing-c
+    b=z-d
+    ;[x,z]=half(net,gate,out[0],0)
+    const long=Math.hypot(a,b)||1
+    a/=long
+    b/=long
+  }
+  const reach=.38*Math.abs(u-x),f=1-t
+  const p=f*f*f,q=3*f*f*t,r=3*f*t*t,w=t*t*t
+  return [p*x+q*(x+a*reach)+r*(u-s*reach)+w*u,p*z+q*(z+b*reach)+r*v+w*v,y]
+}
 // Half of a quadratic bend, from the center of this tile to its boundary.
 // Adjacent halves have identical positions and tangents at the boundary.
 export function half(net,id,neighbor,t){
+  if(sweep(id,neighbor))return net.station.gates.includes(id)?curve(net,id,neighbor,t/2):curve(net,neighbor,id,1-t/2)
   const [x,z,y]=location(id),[u,v]=location(neighbor),end=between(net,id,neighbor)
-  const links=net.neighbors(id)
-  if(links.length!==2)return [x+(u-x)*t/2,z+(v-z)*t/2,y+(end-y)*t]
-  const other=links.find(n=>n!==neighbor),[a,b]=location(other)
+  const ways=shape(net,id)
+  if(ways.length!==2)return [x+(u-x)*t/2,z+(v-z)*t/2,y+(end-y)*t]
+  const [a,b]=ways.find(w=>w[0]!==u||w[1]!==v)
+  const other=net.neighbors(id).find(n=>n!==neighbor)
   const mid=crest(net,id),start=between(net,id,other)
   const f=(1+t)/2, g=1-f
   return [x+((u-x)*f*f+(a-x)*g*g)/2,z+((v-z)*f*f+(b-z)*g*g)/2,mid+(end-mid)*f*f+(start-mid)*g*g]
@@ -349,7 +480,7 @@ export function half(net,id,neighbor,t){
 export function roadside(net,id){
   const [x,z]=location(id)
   const ways=net.neighbors(id).map(n=>{
-    const [u,v]=location(n)
+    const [u,v]=sweep(id,n)?half(net,id,n,.5):location(n)
     return Math.atan2(v-z,u-x)
   })
   let best=null,most=-1
@@ -464,10 +595,11 @@ export function vehicles(net,train,cache){
 }
 
 // At the end of the line the last vehicle becomes the front.
-function reverse(net,train,cache,front=1){
+export function reverse(net,train,cache,front=1){
   const {i,t}=behind(net,train.path,front,train.cars.length*gap,cache)
   const [a,b]=train.path[i]
-  train.from=i?train.path[i-1][1]:a
+  // An engine on its own turns on the spot, and keeps to the way it now faces.
+  train.from=i?train.path[i-1][1]:null
   train.at=b
   train.next=a
   train.t=1-t
@@ -479,10 +611,11 @@ function reverse(net,train,cache,front=1){
 // Trains reserve grid points, and the middle of a square when they cross it diagonally.
 const clearance=1.35
 function crossing(a,b){
+  if(sweep(a,b))return pointsAt(a,b)
   const [x,z]=coords(a),[u,v]=coords(b)
   return x!==u&&z!==v?'x'+cell(Math.min(x,u),Math.min(z,v))+'@'+(level(a)+level(b)):null
 }
-function occupied(net,train,cache,spare=0){
+export function occupied(net,train,cache,spare=0){
   const held=new Set()
   const limit=train.cars.length*gap+clearance-spare
   let d=distance(ruler(net,[train.at,train.next],cache),train.t)
@@ -508,6 +641,8 @@ export class Traffic {
   constructor(net,safe=false){
     this.net=net
     this.safe=safe
+    // The signal box of the station, when there is one in use.
+    this.box=null
     this.trains=Array.from(net.engines,([at,engine])=>muster(net,at,engine))
     this.rulers=new Map()
     this.visits=0
@@ -546,7 +681,12 @@ export class Traffic {
       }
     }
   }
+  way(train,node,from){return this.box?.way(train,node,from)??this.net.exit(node,from)}
   retreat(train){
+    // A train in the station keeps its place, and the other one makes way.
+    return !this.box?.inside(train)&&this.turnBack(train)
+  }
+  turnBack(train){
     const {net,rulers}=this
     if(train.t>0)train.path.unshift([train.at,train.next])
     else if(!train.path.length){
@@ -578,6 +718,7 @@ export class Traffic {
   tick(dt){
     if(this.crash)return
     this.elapsed+=dt
+    this.box?.tick(dt)
     const net=this.net
     const held=this.safe?this.trains.map(train=>occupied(net,train,this.rulers)):null
     for(const train of this.trains){
@@ -586,8 +727,9 @@ export class Traffic {
       if(train.wait>0){train.wait-=dt;continue}
       if(train.t===0){
         if(net.signals.get(train.at)===false)continue
-        if(train.from!==null)train.next=net.exit(train.at,train.from)
+        if(train.from!==null)train.next=this.way(train,train.at,train.from)
         else if(net.exits(train.at).includes(train.next))train.next=net.points.get(train.at)
+        if(this.box?.holds(train))continue
       }
       if(this.safe&&!train.granted&&!this.reserve(train,held,dt))continue
       train.moving=true
@@ -600,7 +742,7 @@ export class Traffic {
         train.granted=false
         train.from=at
         train.at=next
-        train.next=net.exit(next,at)
+        train.next=this.way(train,next,at)
         train.path.unshift([at,next])
         train.path.length=Math.min(train.path.length,train.cars.length*2+2)
         const end=train.next===at
@@ -613,6 +755,8 @@ export class Traffic {
       }
     }
     if(this.safe)this.resolve()
-    this.crash=this.collides()
+    // Trains that wait for each other hardly ever touch, so looking now and then is enough.
+    this.looked=((this.looked??0)+1)%4
+    if(!this.safe||!this.looked)this.crash=this.collides()
   }
 }

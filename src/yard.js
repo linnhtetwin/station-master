@@ -1,7 +1,11 @@
 import * as T from 'three'
-import {model,mesh,box,cylinder,bake,rock} from './objects.js'
-import {strip,water} from './valley.js'
-import {cell,width,height,spacing,location,level,floor,top,plan,roadside,half,joint,roster,carriages,muster,vehicles} from './network.js'
+import {model,mesh,box,cylinder,bake,rock,landscape} from './objects.js'
+import {strip,water,stationHouse} from './valley.js'
+import {Dressing} from './dressing.js'
+import {Crowd} from './crowd.js'
+import {yardSign} from './signs.js'
+import {platformZ} from './station.js'
+import {Network,cell,coords,width,height,fit,layout,spacing,location,level,floor,top,plan,roadside,half,joint,sample,roster,carriages,muster,vehicles} from './network.js'
 
 function scenery(scene){
   const terrain=new T.Group()
@@ -26,16 +30,15 @@ function scenery(scene){
     const s=random()*.74+.53
     if(random()<.16)rock(grass,0xb7b399,x,.19,z,s*.68,s*.53,s*.72,x)
     else{
-      cylinder(grass,0x845137,x,.4*s,z,.1*s,.14*s,s)
+      cylinder(grass,0x845137,x,.4*s,z,.1*s,.14*s,s).userData.solid=true
       const c=[0x217958,0x258558,0x429a48,0x49a05e][i%4]
-      for(let j=0;j<3;j++)cylinder(grass,c,x,(1+j*.47)*s,z,.04*s,(.76-j*.11)*s,1.26*s)
+      for(let j=0;j<3;j++)cylinder(grass,c,x,(1+j*.47)*s,z,.04*s,(.76-j*.11)*s,1.26*s).userData.solid=true
     }
   }
   for(const [i,n] of [...'kgmb'].entries())
     model(grass,'building-type-'+n,4+i*3,0,-17,1.46,0,[0xf37442,0x459eba,0xea5640,0xffb741][i])
   model(grass,'water-tower',16,0,-17,1.46)
-  bake(grass)
-  scene.add(grass)
+  return landscape(grass,scene)
 }
 
 // Join matching points across neighboring cross-sections of a track. Each point
@@ -123,11 +126,63 @@ function edges(net,id,next,side,lines){
   return runs.filter(r=>r.length>1)
 }
 
+const onRiver=(x,z)=>Math.abs(x+7.8-1.18*Math.sin(z*.43)-.05*z)<2.25
+function rails(g,pts,lift){
+  strip(g,0x6f5849,pts,-.72,.72,.024+lift)
+  strip(g,0xb6ad99,pts,-.66,.66,.04+lift)
+  for(const side of [-.32,.32]){
+    strip(g,0x384253,pts,side-.078,side+.078,.143+lift)
+    strip(g,0xbfc3c8,pts,side-.041,side+.027,.154+lift)
+  }
+}
+// The points of the station: one long curve from each gate to every platform.
+function sweeps(net){
+  const g=new T.Group(),{ends}=net.station,steps=72
+  let layer=0
+  for(const {gate,doors} of ends){
+    const lines=doors.map(door=>Array.from({length:steps+1},(_,i)=>{
+      const [x,z]=sample(net,gate,door,i/steps),[a,b]=sample(net,gate,door,Math.max(0,i/steps-.002)),[c,d]=sample(net,gate,door,Math.min(1,i/steps+.002))
+      return [x,z,Math.atan2(d-b,c-a)]
+    }))
+    const flat=lines.map(line=>line.map(([x,z])=>[x,z,0]))
+    for(const [k,pts] of lines.entries()){
+      const others=flat.filter((_,j)=>j!==k),lift=.0013*layer++
+      let distance=.2
+      pts.forEach(([x,z,angle],i)=>{
+        if(i)distance+=Math.hypot(x-pts[i-1][0],z-pts[i-1][1])
+        if(distance<.39)return
+        distance-=.39
+        box(g,0x905436,x,.089+lift,z,.178,.095,1.23,-angle)
+        if(onRiver(x,z))for(const s of [-.8,.8])if(!inside(others,x-s*1.075*Math.sin(angle),z+s*1.075*Math.cos(angle),0))
+          box(g,0xb44d30,x-s*Math.sin(angle),.14,z+s*Math.cos(angle),.078,.39,.075,-angle)
+      })
+      // A timber deck and rails where the curve crosses the river.
+      const deck=pts.filter(([x,z])=>onRiver(x,z))
+      if(deck.length>1){
+        strip(g,0x885538,deck,-.85,.85,.016+lift)
+        for(const s of [-1,1]){
+          let run=[]
+          const close=()=>{if(run.length>1)strip(g,0xe2763d,run,.8*s-.047,.8*s+.047,.32+lift);run=[]}
+          for(const p of deck){
+            if(inside(others,p[0]-.86*s*Math.sin(p[2]),p[1]+.86*s*Math.cos(p[2]),0))close()
+            else run.push(p)
+          }
+          close()
+        }
+      }
+      rails(g,pts,lift)
+    }
+  }
+  return bake(g)
+}
+
 // One reusable mesh for each local arrangement of rails around a grid point.
 function tile(net,id,river,below,above){
   const g=new T.Group(),[x,z,base]=location(id),own=level(id)
-  const covered=net.tunnels.has(id)
+  const covered=net.tunnels.has(id),[col]=coords(id)
   for(const [j,next] of net.neighbors(id).entries()){
+    // Station points have a mesh of their own.
+    if(Math.abs(coords(next)[0]-col)>1)continue
     const pts=[]
     const raised=own||level(next)&&!joint(net,id)
     // Low ramps are solid banks. Higher ones stand on pillars.
@@ -174,12 +229,7 @@ function tile(net,id,river,below,above){
         box(g,steel,pts[8][0],pts[8][3]+1.62,pts[8][1],.08,.08,1.78,-pts[8][2])
       }
     }
-    strip(g,0x6f5849,pts,-.72,.72,.024+lift)
-    strip(g,0xb6ad99,pts,-.66,.66,.04+lift)
-    for(const side of [-.32,.32]){
-      strip(g,0x384253,pts,side-.078,side+.078,.143+lift)
-      strip(g,0xbfc3c8,pts,side-.041,side+.027,.154+lift)
-    }
+    rails(g,pts,lift)
     if(covered){
       shell(g,0x7cc052,pts,hill)
       shell(g,0x6b6259,pts,bore)
@@ -274,6 +324,13 @@ function pointer(){
   return bake(g)
 }
 
+// The Pine Valley station at the size where its tracks match the dots.
+const shrink=spacing/(platformZ[1]-platformZ[0])
+export const toWorld=site=>(x,y,z)=>{
+  const [u,v]=location(cell(site.x,site.z))
+  return [u+x*shrink,y*shrink,v+(z-platformZ[0])*shrink]
+}
+
 export class Yard {
   constructor(world,overlay){
     this.world=world
@@ -286,9 +343,12 @@ export class Yard {
     this.horizon=mesh(this.scene,new T.PlaneGeometry(500,500).rotateX(-Math.PI/2),0x98d46b,0,-.3,0)
     this.horizon.castShadow=false
     for(const light of world.scene.children.filter(i=>i.isLight))this.scene.add(light.clone())
-    scenery(this.scene)
+    this.sun=this.scene.children.find(i=>i.isDirectionalLight)
+    world.trifles.push(...scenery(this.scene))
+    world.simplify()
     this.rails=new T.Group()
     this.stock=new T.Group()
+    this.stock.userData.moving=true
     this.scene.add(this.rails,this.stock)
     this.lineside=new T.Group()
     this.scene.add(this.lineside)
@@ -296,10 +356,25 @@ export class Yard {
     this.pointer=pointer()
     this.cache=new Map()
     this.platform=platform()
+    this.depots=[]
   }
-  signs(net){
+  // The station buildings, made once for each number of platforms.
+  depot(count){
+    if(!this.depots[count]){
+      const root=new T.Group(),house=new T.Group()
+      root.scale.setScalar(shrink)
+      stationHouse(house,count)
+      bake(house)
+      root.add(house)
+      this.scene.add(root)
+      this.depots[count]={root,dressing:new Dressing(root,count),crowd:new Crowd(root)}
+    }
+    return this.depots[count]
+  }
+  signs(net,box){
     this.lineside.clear()
-    for(const [id,green] of net.signals){
+    const homes=net.station?.gates.map((id,side)=>[id,!!box?.green(side)])??[]
+    for(const [id,green] of [...net.signals,...homes]){
       const post=this.posts[Number(green)].clone(),{x,z,facing}=roadside(net,id)
       post.position.set(x,location(id)[2]+(net.tunnels.has(id)?1.3:0),z)
       post.rotation.y=-facing
@@ -312,15 +387,31 @@ export class Yard {
       this.lineside.add(plate)
     }
   }
+  // Join the whole railway into one piece while trains run, which is much quicker to draw.
+  join(){
+    if(!this.joined&&this.rails.children.length)this.joined=bake(this.rails)
+  }
   rebuild(net){
+    this.joined?.geometry.dispose()
+    this.joined=null
     this.rails.clear()
+    const site=net.station
+    this.depots.forEach(d=>{d.root.visible=false})
+    if(site){
+      const {root}=this.depot(site.count)
+      root.visible=true
+      root.position.set(...toWorld(site)(0,0,0))
+      const key=['points',site.x,site.z,site.count,...site.gates.map(gate=>net.outside(gate).join('+'))].join()
+      if(!this.cache.has(key))this.cache.set(key,sweeps(net))
+      this.rails.add(this.cache.get(key).clone())
+    }
     this.roofs=[...[...net.links.keys()].filter(id=>level(id)>1),...net.tunnels].map(id=>{
       const [x,z,y]=location(id)
       return [x,z,y||1.7]
     })
     for(const [id,list] of net.links){
       const [x,z,y]=location(id)
-      const river=Math.abs(x+7.8-1.18*Math.sin(z*.43)-.05*z)<2.25
+      const river=onRiver(x,z)
       const below=level(id)>0&&net.links.has(id%floor),above=net.links.has(id%floor+top*floor)
       const covered=net.tunnels.has(id)
       const key=[river,level(id),below,covered&&[above,id%floor%2],
@@ -364,11 +455,11 @@ export class Yard {
   screen(x,z,y=0){
     const w=this.world
     return [w.w/2+(w.portrait?z-w.cz:x-w.cx)*w.scale,
-      w.h/2+((w.portrait?w.cx-x:z-w.cz)*w.pitch-y*w.rise)*w.scale]
+      w.middle+((w.portrait?w.cx-x:z-w.cz)*w.pitch-y*w.rise)*w.scale]
   }
   // The train drawn nearest a point on screen while the trains are running.
   hit(net,sim,px,py){
-    const {ride,w,h,scale}=this.world
+    const {ride,w,high:h,scale}=this.world
     let best=null,near=1
     sim.trains.forEach((train,i)=>{
       for(const {x,z,y} of vehicles(net,train)){
@@ -392,12 +483,12 @@ export class Yard {
       if(d<near){best=id;near=d}
     }
     if(best!==null)return best
-    const dx=(px-w.w/2)/w.scale,dz=(py-w.h/2)/w.scale/w.pitch
+    const dx=(px-w.w/2)/w.scale,dz=(py-w.middle)/w.scale/w.pitch
     const x=w.cx+(w.portrait?-dz:dx),z=w.cz+(w.portrait?dx:dz)
     return cell(Math.round(x/spacing)+10,Math.round(z/spacing)+7)
   }
   draw(net,sim,dt=0){
-    const {renderer,camera,ride,w,h}=this.world
+    const {renderer,shadows,camera,ride,w,h,high,inset}=this.world,box=sim?.box
     const trains=sim?sim.trains:Array.from(net.engines,([at,engine])=>muster(net,at,engine))
     trains.forEach((train,i)=>{
       const places=vehicles(net,train)
@@ -410,16 +501,43 @@ export class Yard {
         object.rotation.set(turn?place.slope:-place.slope,place.angle+turn,0,'YXZ')
       })
     })
-    if(ride){
+    if(net.station){
+      const {dressing,crowd}=this.depot(net.station.count)
+      dressing.draw(box??{opens:480,elapsed:0},0,(_,p)=>yardSign(box,p))
+      crowd.draw(box?.people??[],box?.elapsed??0)
+    }
+    if(ride?.view==='stand')ride.aim(w,high)
+    else if(ride){
       const train=sim.trains[ride.train]
-      ride.update(vehicles(net,train),train.backward,dt,w,h,this.roofs)
+      ride.update(vehicles(net,train),train.backward,dt,w,high,this.roofs)
     }
     this.scene.background=ride?this.sky:this.meadow
     this.scene.fog=ride?this.haze:null
     this.horizon.visible=!!ride
     this.lineside.visible=!!ride
-    renderer.shadowMap.needsUpdate=true
-    renderer.render(this.scene,ride?ride.camera:camera)
+    // At track level, only the part of the screen above the desk is drawn.
+    renderer.setViewport(0,ride?inset:0,w,ride?high:h)
+    shadows.render(this.scene,this.sun,ride?ride.camera:camera)
+  }
+  // Where the station would stand if it were placed here. Red means there is no room.
+  outline(net,hover){
+    const {ctx}=this,count=net.station?.count??this.count,site=layout(...fit(...coords(hover),count),count)
+    const trial=Network.read(net.serialize())
+    let room=true
+    try{trial.settleStation(site.x,site.z,count)}catch{room=false}
+    const color=room?'#ffcf41':'#fe544b',at=toWorld(site)
+    ctx.beginPath()
+    const front=[-2.3,2.3,4.3,8.8][count-1]
+    for(const [x,z] of [[-6.2,-9.4],[6.2,-9.4],[6.2,front],[-6.2,front]]){
+      const [a,,c]=at(x,0,z)
+      ctx.lineTo(...this.screen(a,c))
+    }
+    ctx.closePath()
+    ctx.fillStyle=color+'44';ctx.fill()
+    ctx.strokeStyle=color;ctx.lineWidth=4;ctx.lineJoin='round';ctx.stroke()
+    ctx.beginPath()
+    for(const [a,b] of site.edges){ctx.moveTo(...this.screen(...location(a)));ctx.lineTo(...this.screen(...location(b)))}
+    ctx.lineWidth=5;ctx.stroke()
   }
   guide(net,tool,anchor,hover,chosen,kind){
     const {ctx,world:w}=this
@@ -441,11 +559,15 @@ export class Yard {
     const radius=Math.max(2.2,Math.min(4,w.scale*.12))
     if(tool!=='pan'){
       for(let id=0;id<width*height;id++){
+        if(net.covers(id)&&!net.links.has(id)||net.swept(id))continue
         if(net.links.has(id))dot(id,radius+1,'#fffbe6cc','#2c3b47aa',1.5)
         else if(track)dot(id,radius,'#fffce6b0','#537d434d')
       }
       if(tool!=='track')for(const id of net.links.keys())if(level(id))dot(id,radius+1,'#fffbe6cc','#2c3b47aa',1.5)
     }
+    // Rings where the railway joins the station.
+    if(track&&net.station)for(const id of net.station.gates)if(!net.outside(id).length)dot(id,10,'#ffcf41','#273648',3)
+    if(tool==='station'&&hover!==null)this.outline(net,hover)
     if(net.engines.has(chosen)){
       const list=vehicles(net,muster(net,chosen,net.engines.get(chosen)))
       ctx.beginPath()
@@ -470,7 +592,7 @@ export class Yard {
       }
       dot(anchor,9,'#ffcf41','#273648',3)
     }
-    if(hover!==null&&tool!=='pan'){
+    if(hover!==null&&tool!=='pan'&&tool!=='station'){
       dot(hover,10,tool==='erase'?'#fe544b':'#fffbe4d1','#273648',2.5)
     }
   }

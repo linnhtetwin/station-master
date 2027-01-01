@@ -61,6 +61,7 @@ export class Incidents {
     this.repairs.add(fixed,...this.workers)
     this.group.add(...this.ducks,this.repairs)
     this.group.visible=false
+    this.group.userData.moving=true
     scene.add(this.group)
   }
   draw(closure,now){

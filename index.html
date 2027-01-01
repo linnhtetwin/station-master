@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-  <title>Pine Valley • Stationmaster</title>
+  <title>Station Master</title>
   <meta name="description" content="Announce platforms, set the signals and send the trains off on time. A cosy railway station game to play free in your browser.">
   <meta name="theme-color" content="#9ace75">
   <link rel="canonical" href="https://station-master.linn-htet-win.workers.dev/">
   <link rel="icon" href="/src/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Pine Valley">
+  <meta name="apple-mobile-web-app-title" content="Station Master">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Pine Valley">
-  <meta property="og:title" content="Pine Valley • Stationmaster">
+  <meta property="og:site_name" content="Station Master">
+  <meta property="og:title" content="Station Master">
   <meta property="og:description" content="Announce platforms, set the signals and send the trains off on time. A cosy railway station game to play free in your browser.">
   <meta property="og:url" content="https://station-master.linn-htet-win.workers.dev/">
   <meta property="og:image" content="https://station-master.linn-htet-win.workers.dev/share.jpg">
@@ -23,13 +23,13 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="A train boarding at Pine Valley station">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Pine Valley • Stationmaster">
+  <meta name="twitter:title" content="Station Master">
   <meta name="twitter:description" content="Announce platforms, set the signals and send the trains off on time. A cosy railway station game to play free in your browser.">
   <meta name="twitter:image" content="https://station-master.linn-htet-win.workers.dev/share.jpg">
   <meta name="twitter:image:alt" content="A train boarding at Pine Valley station">
 </head>
 <body>
-  <main aria-label="Pine Valley railway">
+  <main aria-label="Station Master railway">
     <canvas id="valley" aria-label="Pine Valley station. Drag to pan and scroll to zoom."></canvas>
     <div id="markers"></div>
     <canvas class="sandbox" id="guides" aria-hidden="true"></canvas>
@@ -37,7 +37,7 @@
     <header>
       <div class="panel title">
         <div id="logo"></div>
-        <div><h1>Pine Valley</h1><div class="sub"><b id="day"></b><i></i><span id="time">08:00</span></div></div>
+        <div><h1>Station Master</h1><div class="sub"><b id="day"></b><i></i><span id="time">08:00</span></div></div>
       </div>
       <div class="panel score">
         <div class="goal" title="Trains sent"><span id="flag"></span><span id="count">0</span><small id="target">/ 8</small></div>
@@ -62,24 +62,25 @@
         <button id="settings" title="Game menu" aria-label="Game menu"></button>
       </div>
     </header>
-    <section id="desk" aria-label="Stationmaster's desk">
+    <section id="desk" class="desk" aria-label="Stationmaster's desk">
       <div class="card" id="board">
         <h2><i>1</i>Announce<button id="schedule">Timetable</button></h2>
-        <div id="services"></div>
+        <div id="services" class="services"></div>
       </div>
       <div class="card" id="signals">
         <h2><i>2</i>Signal in</h2>
         <div class="frame">
           <button id="west"></button>
-          <svg id="diagram" viewBox="0 0 520 126" preserveAspectRatio="none" role="img" aria-label="Track diagram"></svg>
+          <svg id="diagram" class="diagram" viewBox="0 0 520 126" preserveAspectRatio="none" role="img" aria-label="Track diagram"></svg>
           <button id="east"></button>
         </div>
       </div>
       <div class="card" id="departures">
         <h2><i>3</i>Send off</h2>
-        <div id="bays"></div>
+        <div id="bays" class="bays"></div>
       </div>
     </section>
+    <section id="yard-desk" class="desk" aria-label="Stationmaster's desk in Free build"></section>
     <div class="panel" id="cams" role="group" aria-label="View"></div>
     <button class="panel" id="free">Free build</button>
     <button class="panel" id="help" title="How to play" aria-label="How to play">?</button>
@@ -93,8 +94,9 @@
         <div class="shelf" id="carriages"></div>
       </nav>
       <nav class="panel sandbox" id="structures" aria-label="Bridges and tunnels" hidden></nav>
+      <nav class="panel sandbox" id="platforms" aria-label="Number of platforms" hidden></nav>
       <nav class="panel sandbox" id="views" aria-label="Camera" hidden>
-        <button id="view-map"></button><button id="view-follow"></button><button id="view-cab"></button><button id="next-train"></button><button id="horn" title="Horn (H)" aria-label="Horn"></button>
+        <button id="view-map"></button><button id="view-follow"></button><button id="view-cab"></button><button id="view-stand"></button><button id="next-train"></button><button id="horn" title="Horn (H)" aria-label="Horn"></button>
       </nav>
       <nav class="panel sandbox" id="toolbox" aria-label="Free build tools"></nav>
     </div>
@@ -106,7 +108,7 @@
     </aside>
     <section class="panel" id="welcome" aria-labelledby="welcome-title">
       <div id="emblem"></div>
-      <h1 id="welcome-title">Pine Valley</h1>
+      <h1 id="welcome-title">Station Master</h1>
       <p>Run a busy little railway station</p>
       <button class="primary" id="play"></button>
       <button class="secondary" id="build"></button>
@@ -116,7 +118,7 @@
     <div id="notice" role="status"></div>
     <input type="file" accept=".json,application/json" id="open-layout" hidden>
     <dialog aria-labelledby="dialog-title"></dialog>
-    <div id="loading">Opening Pine Valley…</div>
+    <div id="loading">Opening Station Master…</div>
   </main>
   <script type="module" src="/src/main.js"></script>
 </body>

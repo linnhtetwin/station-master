@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cell,Network,Traffic,example,sample,pose,roster,carriages,gap,mountain,roadside,muster,vehicles} from '../src/network.js'
+import {cell,Network,Traffic,sample,pose,roster,carriages,gap,roadside,muster,vehicles} from '../src/network.js'
+import {example,mountain} from './fixtures.js'
 
 function advance(sim,time){
   for(let i=0;i<Math.round(time*60);i++)sim.tick(1/60)
