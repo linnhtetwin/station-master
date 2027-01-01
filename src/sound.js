@@ -45,6 +45,7 @@ export class Sound {
       tram:this.motor([['triangle',150],['triangle',226]],1100,.09,0)
     }
     this.wind=this.filtered('bandpass',520,.5,0)
+    this.shower=this.filtered('highpass',1400,.3,0,this.effects)
     this.bar=ctx.currentTime+.15
     this.chord=0
     this.seed=11
@@ -55,8 +56,8 @@ export class Sound {
     if(to)g.connect(to)
     return g
   }
-  filtered(type,frequency,q,level){
-    const source=this.ctx.createBufferSource(),filter=this.ctx.createBiquadFilter(),gain=this.bus(level,this.train)
+  filtered(type,frequency,q,level,to=this.train){
+    const source=this.ctx.createBufferSource(),filter=this.ctx.createBiquadFilter(),gain=this.bus(level,to)
     source.buffer=this.noise
     source.loop=true
     filter.type=type
@@ -143,6 +144,11 @@ export class Sound {
     const now=this.ctx.currentTime+.01
     for(const at of [0,.26])for(const [hz,loud] of [[1320,.07],[3550,.025]])this.note('sine',hz*rate,now+at,.55,loud,this.effects,{attack:.003})
   }
+  quack(){
+    if(!this.ctx)return
+    const now=this.ctx.currentTime+.01
+    for(const at of [0,.2,.5])this.note('sawtooth',430,now+at,.13,.035,this.effects,{attack:.012,finish:290})
+  }
   chime(){
     if(!this.ctx)return
     const now=this.ctx.currentTime+.01
@@ -192,6 +198,7 @@ export class Sound {
     const {ctx}=this
     if(!ctx||ctx.state!=='running')return
     this.play()
+    this.shower.gain.gain.setTargetAtTime((this.rain??0)*.035,ctx.currentTime,.6)
     const now=ctx.currentTime,kind=focus?.kind
     if(kind)this.kind=kind
     const wanted=focus?.moving?1:0

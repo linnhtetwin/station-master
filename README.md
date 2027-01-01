@@ -1,6 +1,6 @@
 # Pine Valley
 
-Double-click **Pine Valley.html** to play offline in Chrome or Edge with WebGL enabled. The file contains the whole game. Refreshing resets the timed shift. The Free build layout is saved separately.
+Double-click **Pine Valley.html** to play offline in Chrome or Edge with WebGL enabled. The file contains the whole game. The day you have reached is saved in the browser, so refreshing starts that day again from its first train. To go back, choose **Start again from day 1** in the game menu. The Free build layout is saved separately.
 
 ## Build your own railway
 
@@ -24,26 +24,36 @@ Steam engines chuff, diesels rumble and trams hum. Electric trains, such as the 
 
 ## Your first shift
 
-You are the stationmaster of Pine Valley, a station with three platforms. Work from left to right across the desk.
+You are the stationmaster of Pine Valley, a station with four platforms and a signal on each side. Work from left to right across the desk.
 
 1. **Announce.** Pick a platform for a train on the timetable. Its passengers leave the booking hall and walk there, so tell them early. You can change your mind until the train is signalled in, and the passengers will walk over.
 2. **Signal in.** Tap the west or east signal once the platform is free. The signal returns to red behind the train.
 3. **Send off.** When everyone is aboard and the departure time has come, tap **Send** to blow the whistle.
 
-Platform 1 is beside the building. Platforms 2 and 3 are across the footbridge, so their passengers need longer. The diagram shows where trains are and which route is set. Signals stay red when a platform is full or another train is crossing the points, so trains cannot collide. Two trains can move at once when their routes do not cross.
+Platform 1 is beside the building. Platforms 2, 3 and 4 are across the footbridge, so their passengers need longer. The diagram shows where trains are and which route is set. Signals stay red when a platform is full or another train is crossing the points, so trains cannot collide. Two trains can move at once when their routes do not cross. Lakeside and Sunhill trains arrive from the west, and Maple and Harbour trains from the east.
 
 The clock starts with your first announcement. A train that overstays by too much costs a heart, and three late trains close the station. Each day brings more trains, closer together. The seventh day onwards has 20 trains.
 
+Expect surprises through the day:
+
+- **Expresses** have a lightning mark and do not stop. They need a free platform and clear points at both ends, and leave without the whistle.
+- **Closed platforms** happen when ducks wander onto the line or the track needs repairs. Trains due there lose their platform, so announce a new one. Passengers walk over when you do.
+- **Late trains** move down the timetable and can bunch up with the ones behind.
+
 Signals and ready trains can also be tapped in the scene.
 
-Use the view buttons above the desk. Choose **1**, **2** or **3** to stand on that platform, or **Above** to go back. Drag to look around and scroll to look closer. The desk works the same from every view.
+Use the view buttons above the desk. Choose a number from **1** to **4** to stand on that platform, or **Above** to go back. Drag to look around and scroll to look closer. The desk works the same from every view. The signs on each platform show its next train, and the station clocks keep the same time as the desk.
+
+## Evening and weather
+
+Mornings and evenings take turns. Evening shifts open at 17:30 and grow dark as you work, with the lamps, windows and headlamps lit. Every third and fourth day brings showers, and the passengers put up umbrellas. This changes only the look and sound. Choose **Light and weather** in the game menu to keep one sky all the time.
 
 | Control | Action |
 | --- | --- |
-| 1 / 2 / 3 | Platform for the next unannounced train |
+| 1 to 4 | Platform for the next unannounced train |
 | A / D | West / east signal |
-| Z / X / C | Send the train from platform 1 / 2 / 3 |
-| V | Next view: platform 1, 2, 3, then above |
+| Z / X / C / V | Send the train from platform 1 / 2 / 3 / 4 |
+| L | Next view: platforms 1 to 4, then above |
 | Space | Pause or resume |
 | M | Music on or off |
 | H | Horn in Free build |
@@ -52,7 +62,7 @@ Use the view buttons above the desk. Choose **1**, **2** or **3** to stand on th
 
 ## Development
 
-Use a recent Node.js release and run `npm ci` to install dependencies. Run `npm run dev` for the local development server. The entry point is `index.html`. Run `npm run build` to regenerate the standalone **Pine Valley.html** after changes.
+Use a recent Node.js release and run `npm ci` to install dependencies. Run `npm run dev` for the local development server. The entry point is `index.html`. Run `npm run build` to regenerate the standalone **Pine Valley.html** after changes. The build also writes the same game to `dist/index.html`. To put it online, upload the `dist` folder to a static host such as Cloudflare Pages.
 
 The station is simulated in `src/station.js` and drawn by `src/valley.js` and `src/world.js`. The earlier three-station dispatcher game is kept in `previous/traffic-version`.
 

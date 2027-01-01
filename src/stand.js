@@ -4,7 +4,7 @@ import {floorY} from './station.js'
 
 const clamp=T.MathUtils.clamp
 // Where the stationmaster stands on each platform, and which way they face at first.
-const spots=[[-5.3,-5.5,1.2],[-5.3,.9,1.95],[-5.3,1,1.15]]
+const spots=[[-5.3,-5.5,1.2],[-5.3,.9,1.95],[-5.3,1,1.15],[-5.3,7.5,1.95]]
 
 // A camera at eye level on a platform. It stays put and looks around.
 export class Stand extends Ride {

@@ -14,7 +14,7 @@ export const calm=(from,to)=>test('days '+from+' to '+to+' can be finished witho
 
 export const careless=(from,to)=>test('random platform choices never let trains touch on days '+from+' to '+to,()=>{
   let seed=5+from
-  const any=()=>(seed=seed*16807%2147483647)%3
+  const any=()=>(seed=seed*16807%2147483647)%4
   for(let day=from;day<=to;day++){
     const g=new Station(day),play=master(g,any)
     g.lives=99

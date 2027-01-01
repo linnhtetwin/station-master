@@ -4,7 +4,7 @@ import {Stand} from '../src/stand.js'
 import {platformZ,floorY,standing} from '../src/station.js'
 
 test('each platform view faces its own track and its waiting passengers',()=>{
-  for(let p=0;p<3;p++)for(const [w,h] of [[1366,535],[390,370],[844,235]]){
+  for(let p=0;p<platformZ.length;p++)for(const [w,h] of [[1366,535],[390,370],[844,235]]){
     const s=new Stand(p)
     s.aim(w,h)
     const train=s.project(0,.8,platformZ[p],w,h),people=s.project(0,floorY+.3,standing[p],w,h)

@@ -4,12 +4,16 @@ import {World} from './world.js'
 import {icon} from './icons.js'
 import {Sound,voice} from './sound.js'
 import {Editor} from './editor.js'
+import {savedDay,saveDay} from './progress.js'
+import {atmosphere,skies,savedSky,saveSky} from './weather.js'
 
 const $=id=>document.getElementById(id)
 const dialog=document.querySelector('dialog')
 const canvas=$('valley')
 let editor
 let world,game,paused=false,speed=1,dirty=true,noticeTimer,animationTime=0
+let sky=savedSky()
+const clock=seconds=>game.time(seconds)
 const symbol=i=>'<span class="symbol '+places[i].sign+'"></span>'
 const audio=new Sound()
 const tone=(...args)=>audio.tone(...args)
@@ -29,13 +33,14 @@ function showMusic(){
   btn.title=audio.music?'Turn music off (M)':'Turn music on (M)'
   btn.setAttribute('aria-pressed',audio.music)
 }
-function notice(msg){
+function notice(msg,length=2600){
   clearTimeout(noticeTimer)
   $('notice').textContent=msg
-  noticeTimer=setTimeout(()=>$('notice').textContent='',2600)
+  noticeTimer=setTimeout(()=>$('notice').textContent='',length)
 }
 const name=t=>places[t.to].name
-const kind=t=>freight(t.model)?'Goods':'Passenger'
+const kind=t=>t.express?'Express':freight(t.model)?'Goods':'Passenger'
+const blocked={ducks:'Ducks on the line',repairs:'Track repairs'}
 const number=['one','two','three']
 function events(type,t){
   dirty=true
@@ -43,16 +48,24 @@ function events(type,t){
     case 'bell':audio.bell(t.dir>0?1:1.26);break
     case 'announce':
       audio.chime()
-      audio.say(freight(t.model)?'Platform '+number[t.platform]+', stand clear for a goods train.':'The train to '+name(t)+' will arrive at platform '+number[t.platform]+'.')
+      audio.say(t.express?'Platform '+number[t.platform]+', please stand back. The express to '+name(t)+' does not stop here.':freight(t.model)?'Platform '+number[t.platform]+', stand clear for a goods train.':'The train to '+name(t)+' will arrive at platform '+number[t.platform]+'.')
       break
     case 'signal':tone(480,.13,740);break
     case 'arrive':tone(300,.25,210);break
     case 'ready':tone(780,.16,1040);break
     case 'depart':
-      audio.whistle()
-      setTimeout(()=>{if(!world.free)audio.horn(voice(trains[t.model][0]),.5)},650)
-      notice(name(t)+' train away  •  '+(t.late?'Late':'On time'))
+      if(!t.express)audio.whistle()
+      setTimeout(()=>{if(!world.free)audio.horn(voice(trains[t.model][0]),t.express?.8:.5)},t.express?0:650)
+      notice(name(t)+(t.express?' express is through':' train away')+'  •  '+(t.late?'Late':'On time'))
       break
+    case 'closed':
+      if(t.reason==='ducks')audio.quack()
+      else tone(330,.3,220)
+      notice(blocked[t.reason]+'!  Platform '+(t.platform+1)+' is closed for a while',4200)
+      if(game.waiting.some(t=>t.moved))audio.say('Platform '+number[t.platform]+' is closed. Please listen for a new platform.')
+      break
+    case 'opened':tone(520,.16,780);notice('Platform '+(t.platform+1)+' is open again');break
+    case 'delayed':tone(420,.2,330);notice('The '+name(t)+' train is running late. Now due '+clock(t.due),4200);break
     case 'late':tone(250,.43,105);notice('The '+name(t)+' train is running late');break
   }
 }
@@ -82,20 +95,19 @@ const live=fn=>(...args)=>{
   fn(...args)
   dirty=true
 }
-const announce=live((t,p)=>{if(t&&!game.announce(t,p)&&t.platform!==p)refuse('That train is already signalled in')})
+const announce=live((t,p)=>{
+  if(t&&game.shut(p))return refuse('Platform '+(p+1)+' is closed: '+blocked[game.closure.reason].toLowerCase())
+  if(t&&!game.announce(t,p)&&t.platform!==p)refuse('That train is already signalled in')
+})
 const admit=live(dir=>refuse(game.admit(dir)))
 const send=live(p=>refuse(game.send(p)))
-const clock=seconds=>{
-  const m=480+Math.floor(seconds/2)
-  return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
-}
 
 // --- The desk: timetable, signal diagram and departures ---
 const sides=[{dir:1,name:'West',key:'A'},{dir:-1,name:'East',key:'D'}]
-const sendKeys=['Z','X','C']
+const sendKeys=['Z','X','C','V']
 const rows=Array.from({length:4},()=>{
   const row=element('div','service','<time></time><div class="to"></div><div class="choices"></div>',$('services'))
-  const el={row,time:row.children[0],to:row.children[1],choices:[0,1,2].map(p=>{
+  const el={row,time:row.children[0],to:row.children[1],choices:platformZ.map((_,p)=>{
     const b=element('button','choice',p+1,row.children[2])
     b.onclick=()=>announce(el.train,p)
     return b
@@ -116,7 +128,7 @@ const bays=platformZ.map((_,p)=>{
   return {row,button,to:row.querySelector('.to'),meter:row.querySelector('.meter i')}
 })
 // The diagram uses the same geometry as the railway, squashed to fit.
-const dx=x=>260+x*12.2,dy=z=>(z-platformZ[0])*13.64+24
+const dx=x=>260+x*11.4,dy=z=>(z-platformZ[0])*9.5+20
 const line=points=>'M'+points.map(([x,z])=>dx(x).toFixed(1)+' '+dy(z).toFixed(1)).join('L')
 function path(dir,platform,from,to){
   return line(Array.from({length:19},(_,i)=>{
@@ -126,10 +138,10 @@ function path(dir,platform,from,to){
 }
 function diagram(){
   let d=''
-  for(const dir of [1,-1])for(let p=0;p<3;p++)d+=path(dir,p,-21,21)
+  for(const dir of [1,-1])platformZ.forEach((_,p)=>{d+=path(dir,p,-22.5,22.5)})
   const slab=(top,bottom)=>'<rect x="'+dx(-platformEnd)+'" y="'+top+'" width="'+(dx(platformEnd)-dx(-platformEnd))+'" height="'+(bottom-top)+'" rx="3"/>'
   const digit=(p,y)=>'<text x="'+dx(0)+'" y="'+y+'">'+(p+1)+'</text>'
-  $('diagram').innerHTML='<path class="rails" d="'+d+'"/><g class="slabs">'+slab(1,12)+slab(66,102)+'</g><g class="digits">'+digit(0,10.500)+digit(1,80)+digit(2,99)+'</g>'+
+  $('diagram').innerHTML='<path class="rails" d="'+d+'"/><g class="slabs">'+slab(1,13)+slab(47,76)+slab(111,123)+'</g><g class="digits">'+platformZ.map((_,p)=>digit(p,[11.5,59,73.5,121.5][p])).join('')+'</g>'+
     '<g id="routes"></g><g id="blocks"></g>'
 }
 diagram()
@@ -149,10 +161,10 @@ function drawDiagram(){
     const points=[]
     for(let i=0;i<9;i++){
       if(i)s=advance(t,s,-length/8)
-      if(Math.abs(s)<=21)points.push([t.dir*s,trainZ(t,s)])
+      if(Math.abs(s)<=22.5)points.push([t.dir*s,trainZ(t,s)])
     }
     block.setAttribute('d',points.length>1?line(points):'')
-    const route_=t.locked?path(t.dir,t.route,t.phase==='leaving'?0:home,t.phase==='leaving'?21:3.9):''
+    const route_=t.locked?path(t.dir,t.route,t.phase==='leaving'?0:home,t.phase==='leaving'||t.express?22.5:3.9):''
     if(route.shown!==route_)route.setAttribute('d',route.shown=route_)
   }
 }
@@ -161,23 +173,24 @@ function drawDesk(){
   rows.forEach((el,i)=>{
     const t=el.train=queue[i]
     el.row.classList.toggle('empty',!t)
-    el.row.className='service'+(t?' d'+t.to:' empty')+(t&&tip?.train===t?' next':'')
+    el.row.className='service'+(t?' d'+t.to:' empty')+(t&&(tip?.train===t||t.moved)?' next':'')+(t?.express?' express':'')+(t?.delayed||t?.moved?' news':'')
     if(!t)return
     const waiting=t.phase==='approach'&&t.s>=home-.05
     put(el.time,clock(t.due))
-    put(el.to,symbol(t.to)+'<div><b>'+name(t)+'</b><small>'+(waiting?'At the '+(t.dir>0?'west':'east')+' signal':t.phase==='approach'?'Approaching':kind(t)+' from '+(t.dir>0?'west':'east'))+'</small></div>')
+    put(el.to,symbol(t.to)+'<div><b>'+name(t)+(t.express?icon('express'):'')+'</b><small>'+(t.moved?'New platform?':waiting?'At the signal':t.phase==='approach'?'Approaching':t.delayed?'Running late':kind(t)+'<span> from '+(t.dir>0?'west':'east')+'</span>')+'</small></div>')
     el.choices.forEach((b,p)=>{
       b.classList.toggle('chosen',t.platform===p)
       b.setAttribute('aria-pressed',t.platform===p)
       b.classList.toggle('taken',!!game.at(p))
-      setTitle(b,'Platform '+(p+1)+' for the '+name(t)+' train at '+clock(t.due)+(game.at(p)?' (occupied now)':''))
+      b.classList.toggle('shut',game.shut(p))
+      setTitle(b,'Platform '+(p+1)+' for the '+name(t)+' train at '+clock(t.due)+(game.shut(p)?' (closed)':game.at(p)?' (occupied now)':''))
     })
   })
   levers.forEach((b,i)=>{
     const {dir,key,name:side}=sides[i],t=game.next(dir)
     const green=game.trains.some(t=>t.dir===dir&&t.phase==='entering'&&t.locked),problem=game.refuseEntry(dir)
     b.className='lever '+(green?'go':!problem?'can':t?'held':'')
-    put(b.lastChild,green?'Clear':!t?'No train':t.platform===undefined?'Platform?':!problem?'Let in to '+(t.platform+1):game.at(t.platform)?(t.platform+1)+' is full':'Points busy')
+    put(b.lastChild,green?'Clear':!t?'No train':t.platform===undefined?'Platform?':!problem?'Let in to '+(t.platform+1):game.at(t.platform)?(t.platform+1)+' is full':t.express?'Needs clear run':'Points busy')
     setTitle(b,side+' signal ('+key+')'+(problem&&!green?' • '+problem:''))
     homes[i].classList.toggle('go',green)
     homes[i].classList.toggle('can',!problem)
@@ -185,21 +198,24 @@ function drawDesk(){
   })
   bays.forEach((el,p)=>{
     const t=game.at(p),due=!t&&queue.find(t=>t.platform===p),ready=!game.refuseExit(p)
-    el.row.className='bay'+(t?' d'+t.to:'')+(ready?' ready':'')+(t&&game.elapsed>t.leaves+2&&t.phase==='platform'?' overdue':'')
+    const shut=game.shut(p)
+    el.row.className='bay'+(shut?' shut':'')+(t?' d'+t.to:'')+(ready?' ready':'')+(t&&game.elapsed>t.leaves+2&&t.phase==='platform'?' overdue':'')
     const done=t?.phase==='platform'?game.progress(t):0
     const left=t&&Math.ceil((t.leaves+game.grace-game.elapsed)/2)
-    const text=!t?(due?'Next: '+name(due)+' '+clock(due.due):'Platform free'):
-      t.phase==='entering'?'Arriving':t.phase==='leaving'?'Departing':
+    const text=shut?'Opens in '+Math.ceil((game.closure.until-game.elapsed)/2)+' min':!t?(due?'Next: '+name(due)+' '+clock(due.due):'Platform free'):
+      t.express?'Passing through':t.phase==='entering'?'Arriving':t.phase==='leaving'?'Departing':
       game.elapsed>t.leaves+2&&!t.late?'Late in '+left+' min':
       done<1?(t.count?'Boarding '+t.people.filter(p=>p.state==='in').length+' of '+t.count:'Loading goods'):
       ready?'Ready to leave':game.elapsed<t.leaves?'Leaves at '+clock(t.leaves):'Points busy'
-    put(el.to,(t?symbol(t.to):'')+'<div>'+(t?'<b>'+name(t)+'</b>':'')+'<small>'+text+'</small></div>')
+    put(el.to,shut?icon(game.closure.reason)+'<div><b>'+blocked[game.closure.reason]+'</b><small>'+text+'</small></div>':(t?symbol(t.to):'')+'<div>'+(t?'<b>'+name(t)+'</b>':'')+'<small>'+text+'</small></div>')
     el.meter.style.width=(t?.phase==='leaving'?1:done)*100+'%'
     el.button.disabled=!ready
     setTitle(el.button,'Send the train from platform '+(p+1)+' ('+sendKeys[p]+')')
     flags[p].style.display=ready?'':'none'
   })
+  const moved=queue.find(t=>t.moved)
   const hint=paused?icon('pause')+'Paused • Press Space to resume':!game.started?icon('bulb')+'Pick a platform for the first train on the timetable':
+    moved?icon('bulb')+'Choose a new platform for the '+name(moved)+' train':
     game.day===1&&game.departed<2&&tip?icon('bulb')+(tip.act==='announce'?'Choose a platform for the '+name(tip.train)+' train':
       tip.act==='admit'?'Tap the '+(tip.dir>0?'west':'east')+' signal to let the train in':'Everyone is aboard. Tap Send to blow the whistle'):''
   put($('tip'),hint)
@@ -210,9 +226,9 @@ const plates=platformZ.map((_,p)=>marker('plate',p+1))
 const homes=sides.map(({dir,name})=>marker('signal','<i></i><i></i>',name+' signal',()=>admit(dir)))
 const flags=platformZ.map((_,p)=>marker('whistle',icon('whistle'),'Send the train from platform '+(p+1),()=>send(p)))
 const badges=new Map()
-const cams=[null,0,1,2].map(p=>{
+const cams=[null,...platformZ.keys()].map(p=>{
   const b=element('button','',p===null?icon('flag')+'<span>Above</span>':p+1,$('cams'))
-  setTitle(b,p===null?'View from above (V)':'View from platform '+(p+1)+' (V)')
+  setTitle(b,p===null?'View from above (L)':'View from platform '+(p+1)+' (L)')
   b.onclick=()=>look(p)
   return b
 })
@@ -226,32 +242,41 @@ function showView(){
   cams.forEach((b,i)=>{b.classList.toggle('selected',i===at);b.setAttribute('aria-pressed',i===at)})
   document.body.classList.toggle('standing',at>0)
 }
+const closed=marker('closed','')
 function hud(){
   // Aim before placing markers, so they match the picture being drawn.
   world.standing?.aim(world.w,world.h-world.inset)
   put($('count'),String(game.departed))
   put($('target'),'/ '+game.goal)
-  put($('day'),icon('sun')+'Day '+game.day)
   put($('hearts'),Array.from({length:3},(_,i)=>'<span class="'+(i>=game.lives?'lost':'')+'">'+icon('heart')+'</span>').join(''))
   $('hearts').setAttribute('aria-label',game.lives+' lives')
   put($('pause'),icon(paused?'play':'pause'))
   setTitle($('pause'),paused?'Resume (Space)':'Pause (Space)')
   $('speed').textContent=speed+'×'
   $('sound').innerHTML=icon(audio.on?'sound':'muted')
-  plates.forEach((el,p)=>world.place(el,-platformEnd+.5,[-5.5,.35,1.65][p],.5))
-  homes.forEach((el,i)=>world.place(el,sides[i].dir*(home+.4),i?-3.1:2.9,0,i?-28:-4))
+  plates.forEach((el,p)=>world.place(el,-platformEnd+.5,[-5.5,.35,1.65,6.95][p],.5))
+  homes.forEach((el,i)=>world.place(el,sides[i].dir*(home+.4),i?-2:4,0,i?-28:-4))
 }
 function update(){
   if(dirty||world.dirty)hud()
   drawDesk()
   drawDiagram()
   put($('time'),clock(game.elapsed))
+  world.air=atmosphere(game,sky)
+  put($('day'),icon(world.air.rain>.25?'rain':world.air.dark>.3?'moon':'sun')+'Day '+game.day)
   for(const [t,b] of badges)if(t.phase==='leaving'||!game.active.includes(t)){b.remove();badges.delete(t)}
   for(const t of game.active){
     if(t.phase==='leaving')continue
     if(!badges.has(t))badges.set(t,marker('badge d'+t.to,symbol(t.to),name(t)))
+    badges.get(t).classList.toggle('docked',t.phase==='platform')
     const s=advance(t,t.s,-1.12)
     world.place(badges.get(t),t.dir*s,trainZ(t,s),1.57,-22)
+  }
+  const shut=game.closure
+  closed.style.display=shut?'':'none'
+  if(shut){
+    put(closed,icon(shut.reason))
+    world.place(closed,0,platformZ[shut.platform],1.1,-18)
   }
   flags.forEach((el,p)=>{
     const t=el.style.display!=='none'&&game.at(p)
@@ -292,22 +317,34 @@ function help(){
     '<ol><li><b>Announce.</b> Pick a platform on the timetable. Passengers walk there, so tell them early.</li>'+
     '<li><b>Signal in.</b> Tap the west or east signal when the platform is free.</li>'+
     '<li><b>Send off.</b> When everyone is aboard and it is time to leave, tap Send.</li></ol>'+
-    '<p>Platform 1 is beside the building. Platforms 2 and 3 are over the footbridge, so boarding there takes longer. Two trains can use the points together when their paths do not cross.</p>'+
+    '<p>Platform 1 is beside the building. Platforms 2, 3 and 4 are over the footbridge, so boarding there takes longer. Two trains can use the points together when their paths do not cross.</p>'+
+    '<p>Expect surprises. An <b>express</b> does not stop, so it needs a free platform and clear points at both ends. Ducks or repairs can <b>close a platform</b>, and trains due there need a new one. Some trains <b>run late</b>, so watch the timetable.</p>'+
     '<p>A train that leaves more than '+Math.round(game.grace/2)+' minutes late costs a heart. The clock starts with your first announcement.</p>'+
-    '<p>Keys: 1, 2 and 3 pick a platform for the next train. A and D are the signals. Z, X and C send trains. V changes the view. Space pauses.</p>',[['Got it']])
+    '<p>Keys: 1 to 4 pick a platform for the next train. A and D are the signals. Z, X, C and V send trains. L changes the view. Space pauses.</p>',[['Got it']])
 }
 function timetable(){
   const state=t=>t.phase==='scheduled'?'Due '+clock(t.due):t.phase==='approach'?'Approaching':t.phase==='entering'?'Arriving':t.phase==='platform'?'At platform '+(t.route+1):t.late?'Left late':'Left on time'
-  modal('Timetable',game.trains.map(t=>'<div class="row d'+t.to+'">'+symbol(t.to)+'<span>'+clock(t.leaves)+'  '+name(t)+'</span><small>'+state(t)+'</small></div>').join(''),[['Back to the station']])
+  modal('Timetable',game.trains.map(t=>'<div class="row d'+t.to+'">'+symbol(t.to)+'<span>'+clock(t.leaves)+'  '+name(t)+(t.express?' express':'')+'</span><small>'+state(t)+'</small></div>').join(''),[['Back to the station']])
 }
 function menu(){
   modal('Game menu','<p>Day '+game.day+' • '+game.departed+' of '+game.goal+' trains sent</p>',[
-    ['Back to the station'],['How to play',help,true],['Restart day',()=>modal('Restart day?','<p>Your departures for this day will reset.</p>',[['Restart',()=>start(game.day)],['Cancel',null,true]]),true]
+    ['Back to the station'],['How to play',help,true],['Light and weather: '+skies[sky].toLowerCase(),chooseSky,true],['Restart day',()=>modal('Restart day?','<p>Your departures for this day will reset.</p>',[['Restart',()=>start(game.day)],['Cancel',null,true]]),true],
+    ...(game.day>1?[['Start again from day 1',()=>modal('Start again from day 1?','<p>You are on day '+game.day+'. This replaces your saved day.</p>',[['Start again',()=>{saveDay(1);start(1)}],['Cancel',null,true]]),true]]:[])
   ])
+}
+function chooseSky(){
+  modal('Light and weather','<p>This changes only how the station looks and sounds.</p>',Object.entries(skies).map(([id,label])=>[label,()=>{
+    sky=id
+    saveSky(id)
+    dialog.close()
+    dirty=true
+  },id!==sky]))
 }
 function finish(){
   const win=game.end==='won'
-  modal(win?'Day complete!':'Station closed early','<p>'+(win?'All '+game.goal+' trains are away. '+game.punctual+' left on time.':'You sent '+game.departed+' of '+game.goal+' trains before three ran late.')+'</p><p>'+(win?'Tomorrow is busier, with less time between trains.':'Announce platforms early, and keep one free for the next arrival.')+'</p>',[[win?'Start day '+(game.day+1):'Try again',()=>start(game.day+(win?1:0))]],true)
+  // Saved as soon as the day is won, before the next one is opened.
+  const saved=win&&saveDay(game.day+1)
+  modal(win?'Day complete!':'Station closed early','<p>'+(win?'All '+game.goal+' trains are away. '+game.punctual+' left on time.':'You sent '+game.departed+' of '+game.goal+' trains before three ran late.')+'</p><p>'+(win?'Tomorrow is busier, with less time between trains.'+(saved?' Your progress is saved.':''):'Announce platforms early, and keep one free for the next arrival.')+'</p>',[[win?'Start day '+(game.day+1):'Try again',()=>start(game.day+(win?1:0))]],true)
 }
 function controls(){
   for(const id of ['settings','plus','minus','center','flag'])$(id).innerHTML=icon(id)
@@ -365,9 +402,9 @@ function controls(){
     const k=e.key.toLowerCase()
     if(k===' '){e.preventDefault();$('pause').click()}
     if(k==='escape')world.stand?look(null):menu()
-    if(k==='v')look([0,1,2,null][world.stand?world.stand.platform+1:0])
-    if(['1','2','3'].includes(k))announce(game.waiting.find(t=>t.platform===undefined),Number(k)-1)
-    const side=['a','d'].indexOf(k),bay=['z','x','c'].indexOf(k)
+    if(k==='l')look(world.stand?[...platformZ.keys(),null][world.stand.platform+1]:0)
+    if(k>='1'&&k<=String(platformZ.length)&&k.length===1)announce(game.waiting.find(t=>t.platform===undefined),Number(k)-1)
+    const side=sides.findIndex(s=>s.key.toLowerCase()===k),bay=sendKeys.indexOf(k.toUpperCase())
     if(side>=0)admit(sides[side].dir)
     if(bay>=0)send(bay)
   }
@@ -376,12 +413,13 @@ async function init(){
   world=new World(canvas)
   await world.load()
   controls()
-  start()
+  start(savedDay())
   let before=performance.now(),lastDraw=0
   function frame(now){
     const dt=Math.min((now-before)/1000,.2)
     before=now
     if(world.free){
+      audio.rain=0
       editor.draw(dialog.open||document.hidden?0:dt*speed)
       audio.update(dt,dialog.open?null:editor.listen(speed))
       requestAnimationFrame(frame)
@@ -398,6 +436,7 @@ async function init(){
       }
       if(game.end)finish()
     }
+    audio.rain=paused?0:world.air.rain
     audio.update(dt,running?nearestTrain():null)
     if(running || dirty || world.dirty || (animate && now-lastDraw>=65)){
       update()

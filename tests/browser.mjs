@@ -16,25 +16,27 @@ try {
   await click('plus')
   await click('minus')
   await click('center')
-  for(const at of [1,2,3,0]){
-    await page.keyboard.press('v')
+  for(const at of [1,2,3,4,0]){
+    await page.keyboard.press('l')
     assert.equal(await page.locator('#cams button').nth(at).getAttribute('aria-pressed'),'true')
   }
-  // The rest of the shift starts from platform 3, with the desk still in charge.
-  await page.locator('#cams button').nth(3).click()
+  // The rest of the shift starts from platform 4, with the desk still in charge.
+  await page.locator('#cams button').nth(4).click()
+  assert.equal(await page.locator('.lever').count(),2)
+  assert.equal(await page.locator('.bay').count(),4)
   // Nothing moves until the first announcement.
   await page.waitForTimeout(500)
   assert.equal(await page.innerText('#time'),'08:00')
   await click('west')
   assert.match(await page.innerText('#notice'),/Announce a platform/)
-  await page.locator('.service').first().locator('.choice').nth(2).click()
+  await page.locator('.service').first().locator('.choice').nth(3).click()
   await page.keyboard.press('1')
   await click('west')
   await page.locator('#west.go').waitFor()
   await click('speed')
   await click('speed')
   await page.locator('#east.can').click()
-  await page.locator('.bay').nth(2).locator('.send:enabled').click({timeout:30000})
+  await page.locator('.bay').nth(3).locator('.send:enabled').click({timeout:30000})
   await page.waitForFunction(()=>document.getElementById('count').textContent==='1')
   await page.locator('.bay').first().locator('.send:enabled').waitFor({timeout:30000})
   await page.keyboard.press('z')
@@ -62,6 +64,26 @@ try {
   assert.equal(await page.locator('#desk').isVisible(),false)
   await click('back')
   assert.equal(await page.locator('#desk').isVisible(),true)
+  const reopen=async()=>{await page.reload();await page.waitForSelector('#loading',{state:'detached'})}
+  // The sky can be chosen and is remembered.
+  await click('settings')
+  await page.getByText('Light and weather: changes each day',{exact:true}).click()
+  await page.getByText('Rainy evening',{exact:true}).click()
+  await page.waitForFunction(()=>!document.querySelector('dialog').open)
+  await reopen()
+  await click('settings')
+  await page.getByText('Light and weather: rainy evening',{exact:true}).waitFor()
+  await page.keyboard.press('Escape')
+  // A refresh opens the saved day, and starting again goes back to the first.
+  await page.evaluate(()=>localStorage.setItem('pine-valley-day','3'))
+  await reopen()
+  assert.match(await page.innerText('#day'),/Day 3/)
+  await click('settings')
+  await page.getByText('Start again from day 1',{exact:true}).click()
+  await page.locator('dialog .primary').click()
+  await page.waitForFunction(()=>document.getElementById('day').textContent==='Day 1')
+  await reopen()
+  assert.match(await page.innerText('#day'),/Day 1/)
   assert.deepEqual(errors,[])
   console.log('Offline browser checks passed')
 } finally {

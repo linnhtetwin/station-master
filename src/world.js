@@ -3,6 +3,10 @@ import {loadModels,model,rock,mesh} from './objects.js'
 import {makeValley} from './valley.js'
 import {trainZ,advance,consist,steams,pitch} from './station.js'
 import {Stand} from './stand.js'
+import {Incidents} from './incidents.js'
+import {Dressing} from './dressing.js'
+import {Sky} from './sky.js'
+import {covered} from './weather.js'
 
 const coats=[0xe8513f,0x2f86d6,0xf3a01e,0x3fae78,0x8a5cc2,0xf2f0e4,0x2e4057,0xe57ba5]
 const skins=[0xf6cfa5,0xd99e6c,0x8f5a3a,0xf0bd8e]
@@ -17,42 +21,47 @@ export class World {
     this.renderer.shadowMap.autoUpdate=false
     this.scene=new T.Scene()
     this.camera=new T.OrthographicCamera(-1,1,1,-1,.1,140)
-    this.meadow=new T.Color(0xa7da76)
-    this.sky=new T.Color(0xbfe6f5)
-    this.haze=new T.Fog(this.sky,26,70)
-    this.scene.background=this.meadow
+    this.haze=new T.Fog(0xbfe6f5,26,70)
     // Carries the fields to the horizon in platform views.
     this.horizon=mesh(this.scene,new T.PlaneGeometry(500,500).rotateX(-Math.PI/2),0x98d46b,0,-.3,0)
     this.horizon.castShadow=false
-    this.scene.add(new T.HemisphereLight(0xe2efff,0xffecf0,1.82))
+    this.hemisphere=new T.HemisphereLight(0xe2efff,0xffecf0,1.82)
+    this.scene.add(this.hemisphere)
+    this.air={dark:0,rain:0}
     const sun=new T.DirectionalLight(0xfff1d4,2.34)
     sun.position.set(-17,26,17)
     sun.castShadow=true
     sun.shadow.mapSize.set(2048,2048)
-    Object.assign(sun.shadow.camera,{left:-24,right:24,top:23,bottom:-23,near:1,far:75})
+    Object.assign(sun.shadow.camera,{left:-28,right:28,top:25,bottom:-25,near:1,far:80})
     sun.shadow.normalBias=.027
     sun.shadow.bias=-.00025
     this.scene.add(sun)
+    this.sun=sun
     this.units=new Map()
     this.reset()
   }
   async load(){
-    await loadModels()
+    await Promise.all([loadModels(),document.fonts.load('600 60px Fredoka')])
     this.boat=makeValley(this.scene).boat
+    this.incidents=new Incidents(this.scene)
+    this.dressing=new Dressing(this.scene)
+    this.sky=new Sky(this.scene,this.hemisphere,this.sun)
     const white=new T.MeshLambertMaterial()
     this.bodies=new T.InstancedMesh(new T.CylinderGeometry(.085,.135,.36,8).translate(0,.18,0),white,crowd)
     this.heads=new T.InstancedMesh(new T.SphereGeometry(.105,10,8).translate(0,.45,0),white,crowd)
-    for(const m of [this.bodies,this.heads]){
+    this.umbrellas=new T.InstancedMesh(new T.ConeGeometry(.29,.15,8).translate(0,.73,0),white,crowd)
+    for(const m of [this.bodies,this.heads,this.umbrellas]){
       m.castShadow=true
       m.frustumCulled=false
       this.scene.add(m)
     }
   }
   reset(){
+    if(this.free)this.sky.shine(0,0)
     this.ride?.reset()
     this.standing?.reset()
     this.cx=0
-    this.cz=this.free?(innerHeight>innerWidth*1.16?0:1.26):-2.9
+    this.cz=this.free?(innerHeight>innerWidth*1.16?0:1.26):-.5
     this.zoom=1
     this.resize()
   }
@@ -75,7 +84,7 @@ export class World {
     const tilt=(this.portrait?66:44)*Math.PI/180
     this.pitch=Math.sin(tilt)
     this.rise=Math.cos(tilt)
-    this.base=Math.min(Math.max(this.w/33,20),(this.h-this.inset)/14.2)
+    this.base=Math.min(Math.max(this.w/37,this.w<670?17:18),(this.h-this.inset)/16.4)
     if(this.free)this.base=this.portrait?Math.min(this.w/33,this.h/56):Math.min(this.w/44,this.h/30)
     this.adjust()
   }
@@ -171,9 +180,13 @@ export class World {
       })
     }
     this.people(game,now)
+    this.incidents.draw(game.closure,now)
+    this.dressing.draw(game,this.sky.lit??0)
     this.renderer.shadowMap.needsUpdate=true
     const eye=this.standing,high=this.h-this.inset
-    this.scene.background=eye?this.sky:this.meadow
+    this.sky.draw(game,this.air,eye)
+    this.scene.background=eye?this.sky.color:this.sky.field
+    this.haze.color.copy(this.sky.color)
     this.scene.fog=eye?this.haze:null
     this.horizon.visible=!!eye
     // From a platform, only the part of the screen above the desk is drawn.
@@ -196,9 +209,14 @@ export class World {
         m.setMatrixAt(n,spot.matrix)
         m.setColorAt(n,color.set(set[p.look%set.length]))
       }
+      // Umbrellas go up in the rain, except under a roof.
+      spot.scale.multiplyScalar(this.air.rain>.25&&!covered(x,z)?1:0)
+      spot.updateMatrix()
+      this.umbrellas.setMatrixAt(n,spot.matrix)
+      this.umbrellas.setColorAt(n,color.set(coats[(p.look*3+2)%coats.length]))
       n++
     }
-    for(const m of [this.bodies,this.heads]){
+    for(const m of [this.bodies,this.heads,this.umbrellas]){
       m.count=n
       m.instanceMatrix.needsUpdate=true
       if(m.instanceColor)m.instanceColor.needsUpdate=true

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {model,mesh,box,cylinder,rock,bake} from './objects.js'
-import {platformZ,platformEnd,mainZ,throat,lineZ,footbridge,floorY} from './station.js'
+import {platformZ,platformEnd,islands,mainZ,throat,lineZ,footbridge,floorY} from './station.js'
 
 let seed=734
 const rand=()=> (seed=seed*16807%2147483647)/2147483647
@@ -10,9 +10,11 @@ const bank=z=>1.52+.15*Math.cos(z*1.1)
 const grass=0x98d46b,wood=0x885137,iron=0x394455
 const pi=Math.PI
 // The river runs past the western end of the station.
-const west=-15.7
+const west=-17.2
 const stream=z=>river(z)+west
 const shades=[]
+// Lanterns and station windows, so they can be lit in the evening.
+export const lamps=[],panes=[]
 
 function contactShadows(scene) {
   const size=64
@@ -119,7 +121,7 @@ export function water(root){
 }
 function tree(root,x,z,k) {
   // Keep the nearest train visible over foreground treetops.
-  const line=Math.abs(x)<throat[1]?platformZ[2]:mainZ[1]
+  const line=Math.abs(x)<throat[1]?platformZ.at(-1):mainZ[1]
   if(z>line)k=Math.min(k,Math.max(.42,(z-line-.7)/2.6))
   shades.push([x,z,2.4*k,2.25*k])
   const pine=rand()<.64
@@ -145,6 +147,7 @@ function windows(root,x,y,z,n,gap=.86){
     const a=x+(i-(n-1)/2)*gap
     box(root,0x613c31,a,y,z,.6,.8,.07)
     box(root,0x95d6ec,a,y,z+.04,.47,.66,.045)
+    panes.push([a,y,z+.07])
     box(root,0xffefd7,a,y,z+.08,.045,.7,.04)
     box(root,0xffffff,a,y+.04,z+.08,.5,.04,.04)
   }
@@ -171,17 +174,23 @@ function bench(root,x,z){
 function lamp(root,x,z){
   cylinder(root,iron,x,floorY+.75,z,.04,.07,1.5)
   box(root,0xffedaa,x,floorY+1.55,z,.2,.26,.2)
+  lamps.push([x,floorY+1.55,z])
   box(root,iron,x,floorY+1.72,z,.28,.08,.28)
 }
 function stationHouse(root){
   const red=0xf14732,z=-8.1
   shades.push([0,z,16,5])
-  // Platform 1 in front of the building, and the island between platforms 2 and 3.
+  // Platform 1 in front of the building, the island for 2 and 3, and the far platform for 4.
   platform(root,-5.75,2.9)
-  platform(root,1,2.5)
   edge(root,-4.42)
-  edge(root,-.13)
-  edge(root,2.13)
+  for(const z of islands){
+    platform(root,z,2.5)
+    edge(root,z-1.13)
+    for(const x of [0,3.45])lamp(root,x,z)
+    for(const x of [-2.6,-1.1])bench(root,x,z)
+  }
+  edge(root,islands[0]+1.13)
+  fence(root,-5.7,9.02,17,.709)
   // Two wings and a taller booking hall with the clock.
   for(const s of [-1,1]){
     const x=s*3.5
@@ -204,24 +213,17 @@ function stationHouse(root){
   box(root,red,0,.55,z+1.33,.62,.34,.05)
   box(root,0xffefc9,0,3.45,z+1.15,1.2,1.25,.4)
   for(const s of [-1,1])box(root,iron,s*.34,4.1,z+1.15,.9,.11,.66).rotation.z=-s*.55
-  for(const [c,r,d] of [[iron,.43,1.37],[0xfff8d9,.36,1.42]])cylinder(root,c,0,3.42,z+d,r,r,.06,24).rotation.x=pi/2
-  box(root,iron,0,3.54,z+1.47,.05,.26,.02)
-  box(root,iron,.08,3.39,z+1.47,.2,.05,.02).rotation.z=-.4
-  // Striped awnings over the platform doors.
-  for(const s of [-1,1])for(let i=0;i<10;i++)box(root,i%2?0xfff5dc:red,s*3.5+(i-4.5)*.42,2.02,z+1.25,.42,.07,.75).rotation.x=.24
   for(const x of [-4.9,-2.3,3.1])bench(root,x,-6.75)
-  for(const x of [-5.6,0,2.6])lamp(root,x,1)
   for(const x of [-5.9,5.1])lamp(root,x,-6.8)
-  for(const x of [-3.9,-1.7])bench(root,x,1)
   for(const [x,y,w] of [[1.6,.25,.5],[2.12,.25,.46],[1.85,.7,.44]])box(root,0xd99a55,x,floorY+y,-6.75,w,.44,.42,.1)
-  // Footbridge from platform 1 to the island.
-  const {x,foot,back,front,y}=footbridge,mid=(back+front)/2,span=front-back
+  // Footbridge from platform 1 to the other platforms.
+  const {x,foot,landings,y}=footbridge,back=landings[0],front=landings.at(-1),mid=(back+front)/2,span=front-back
   box(root,0xb9774a,x,y-.07,mid,.84,.1,span+.8)
   for(const s of [-1,1]){
     box(root,0x2c7a68,x+s*.44,y+.2,mid,.06,.42,span+.8)
     box(root,0xffefc9,x+s*.44,y+.43,mid,.09,.06,span+.84)
   }
-  for(const c of [back,front]){
+  for(const c of landings){
     for(const a of [-.36,.36])for(const b of [-.32,.32])box(root,0x2c7a68,x+a,y/2,c+b,.1,y,.1)
     const steps=9
     for(let i=0;i<steps;i++){
@@ -263,19 +265,19 @@ function town(root){
   // Fields, straw bales and houses in the foreground.
   for(let i=0;i<2;i++){
     const x=-5-i*5.5
-    box(root,0xbd873b,x,.02,9.6,5.12,.04,5.14)
-    for(let j=0;j<14;j++)box(root,pick(i?[0x91b947,0xb1c444]:[0xefbd37,0xffca43,0xf7b632]),x-2.38+j*.36,.11,9.6,.31,.18+rand()*.14,5.02)
-    fence(root,x-2.5,6.8,8,.709)
+    box(root,0xbd873b,x,.02,16,5.12,.04,5.14)
+    for(let j=0;j<14;j++)box(root,pick(i?[0x91b947,0xb1c444]:[0xefbd37,0xffca43,0xf7b632]),x-2.38+j*.36,.11,16,.31,.18+rand()*.14,5.02)
+    fence(root,x-2.5,13.2,8,.709)
   }
-  for(const [x,b] of [[-6,7.8],[-5.9,8.8],[-3.4,8.4],[-9.4,8.7]]){
+  for(const [x,b] of [[-6,14.2],[-5.9,15.2],[-3.4,14.8],[-9.4,15.1]]){
     const bale=cylinder(root,0xffde71,x,.56,b,.4,.4,.75,12);bale.rotation.z=pi/2
     for(const d of [-.22,.22])cylinder(root,0xd18b39,x+d,.56,b,.41,.41,.066,12).rotation.z=pi/2
   }
   for(let i=0;i<4;i++){
     const x=4+i*3.5
-    model(root,'building-type-'+['m','b','o','k'][i],x,0,9.3,1.5,pi,[0xc55643,0x569cb2,0xf19a34][i%3])
-    fence(root,x-1.36,7.4,4,.71)
-    tree(root,x+1.7,8.8,.87)
+    model(root,'building-type-'+['m','b','o','k'][i],x,0,15.7,1.5,pi,[0xc55643,0x569cb2,0xf19a34][i%3])
+    fence(root,x-1.36,13.8,4,.71)
+    tree(root,x+1.7,15.2,.87)
   }
 }
 function riverside(root,scene) {
@@ -298,7 +300,7 @@ function riverside(root,scene) {
   boat.position.set(x-.32,-.05,z+.14)
   boat.rotation.y=-.24
   scene.add(boat)
-  for(const [x,z] of [[-14.6,-5.2],[-14.1,-4.6],[-15,4.4],[-12.4,5.5],[12.6,-4.2],[13.2,-4.5],[11.6,5.7],[17,3.9],[16.4,-4],[-8,6.3]]){
+  for(const [x,z] of [[-14.3,-5.3],[-13.8,-4.7],[-12.6,8.4],[-13,11.6],[14.6,-4.3],[18.6,-3.6],[11.6,10.9],[17.6,6.5],[16.4,9],[-1,11.4]]){
     for(let j=0;j<5;j++){
       const r=.23+.16*Math.sin(j)
       rock(root,j%2?0x5ea13f:0x79b23c,x+.2*j,.15,z+Math.sin(j)*.17,r,r,r)
@@ -311,10 +313,10 @@ function clear(x,z) {
   if(Math.abs(x-stream(z))<bank(z)+.68)return false
   if(z<-9.5&&z>-12.9||z<-12.5&&z>-16&&x>-14.6&&x<15.6)return false
   if(Math.abs(x)<9.4&&z<-3&&z>-12)return false
-  if(Math.abs(x)<throat[1]+.6&&z>-5.1&&z<5)return false
-  if(z>-3.1&&z<2.9)return false
+  if(Math.abs(x)<throat[1]+.6&&z>-5.1&&z<9.7)return false
+  if(z>-2.1&&z<4.1)return false
   if(x>8.6&&x<20.6&&z<-4.4&&z>-9.6||x>-13.8&&x<-9.4&&z<-4.4&&z>-9.5)return false
-  if(x<-2.2&&x>-13.3&&z>6.2&&z<12.5||x>2&&x<16.6&&z>6.9&&z<11.2)return false
+  if(x<-2.2&&x>-13.3&&z>12.4&&z<18.8||x>2&&x<16.6&&z>13.2&&z<17.5)return false
   if(x>west-4.6&&x<west-1&&z<-6.4&&z>-8.8)return false
   return true
 }
@@ -325,10 +327,10 @@ export function makeValley(scene) {
   water(land)
   bridge(land)
   for(const s of [-1,1]){
-    for(const main of [mainZ[1],mainZ[-1]]){
-      track(base,s<0?-50:throat[1],s<0?-throat[1]:50,()=>main,main>0?0:.002)
-      platformZ.forEach((_,i)=>track(base,s<0?-throat[1]:throat[0],s<0?-throat[0]:throat[1],x=>lineZ(main,i,x),.003*i+(main>0?0:.001)))
-    }
+    ;[mainZ[1],mainZ[-1]].forEach((main,j)=>{
+      track(base,s<0?-50:throat[1],s<0?-throat[1]:50,()=>main)
+      platformZ.forEach((_,i)=>track(base,s<0?-throat[1]:throat[0],s<0?-throat[0]:throat[1],x=>lineZ(main,i,x),.0011*(i+5*j)))
+    })
   }
   platformZ.forEach(z=>track(base,-throat[0],throat[0],()=>z))
   stationHouse(base)

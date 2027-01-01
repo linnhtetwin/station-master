@@ -119,14 +119,14 @@ dialog button.wide{width:100%;height:48px;font:600 18px Fredoka,sans-serif;margi
 #music[aria-pressed=false]{color:#a39d8c}
 
 /* Stationmaster's desk */
-#desk{--gap:10px;position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(330px,1fr) minmax(0,1.5fr) minmax(300px,.9fr);gap:var(--gap);padding:12px var(--margin) 14px;background:linear-gradient(#c07c4b,#a9663b 22%,#98582f);border-top:var(--edge);box-shadow:inset 0 3px #dd9e69,0 -5px 14px #28382033}
+#desk{--gap:10px;position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(388px,1.1fr) minmax(0,1.5fr) minmax(300px,.9fr);gap:var(--gap);padding:12px var(--margin) 14px;background:linear-gradient(#c07c4b,#a9663b 22%,#98582f);border-top:var(--edge);box-shadow:inset 0 3px #dd9e69,0 -5px 14px #28382033}
 #desk h2{display:flex;align-items:center;gap:8px;font-size:17px;letter-spacing:0;height:24px;margin-bottom:6px}
 #desk h2 i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--cream);font-style:normal;font-size:14px}
 #desk h2 button{margin-left:auto;font-size:14px;gap:5px;padding:2px 8px;height:26px}
 #desk h2 svg{width:18px;height:18px}
 .card{min-width:0;background:var(--cream);border:var(--edge);border-radius:16px;box-shadow:0 3px 0 #243441,inset 0 -3px #eadfc8;padding:8px 10px 11px}
 #services{background:#22313d;border-radius:10px;padding:3px;color:#fff6dc}
-.service{display:grid;grid-template-columns:50px minmax(0,1fr) auto;align-items:center;gap:8px;height:37px;padding:0 5px 0 8px;border-radius:7px}
+.service{display:grid;grid-template-columns:50px minmax(0,1fr) auto;align-items:center;gap:8px;height:39.5px;padding:0 5px 0 8px;border-radius:7px}
 .service+.service{box-shadow:0 -1px #ffffff1c}
 .service.next{background:#ffce4726;box-shadow:inset 3px 0 var(--sun)}
 .service.empty>*{visibility:hidden}
@@ -143,7 +143,7 @@ dialog button.wide{width:100%;height:48px;font:600 18px Fredoka,sans-serif;margi
 .choice.taken:not(.chosen){color:#a3b3bc;background:#2e3f4b}
 .choice.chosen{background:var(--sun);color:var(--ink)}
 .service.next .choice{box-shadow:0 0 0 2px #ffce4799}
-.frame{display:grid;grid-template-columns:88px minmax(0,1fr) 88px;gap:8px;height:154px}
+.frame{display:grid;grid-template-columns:88px minmax(0,1fr) 88px;gap:8px;height:164px}
 #diagram{width:100%;height:100%;background:#22313d;border-radius:10px;padding:10px 0}
 #diagram path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .rails{stroke:#5d7583;stroke-width:4}
@@ -162,23 +162,25 @@ dialog button.wide{width:100%;height:48px;font:600 18px Fredoka,sans-serif;margi
 .lever.can:hover{filter:brightness(1.06)}
 .lever.can small{color:var(--ink)}
 #bays{display:grid;gap:5px}
-.bay{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:9px;height:48px;padding:0 6px;border-radius:10px;background:#f3ecd9}
+.bay{position:relative;overflow:hidden;display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:8px;height:37.25px;padding:0 5px;border-radius:10px;background:#f3ecd9}
 .plate{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:#2b5f8f;color:white;font:600 19px Fredoka,sans-serif}
+.bay .plate{width:27px;height:27px;font-size:17px;border-radius:7px}
 .marker.plate{display:grid;width:25px;height:25px;border:2px solid #fffdf1;font-size:15px;box-shadow:0 2px 3px #0005}
 .bay .to{height:29px}
 .bay .to div{min-width:0}
 .bay small{display:block;color:#55606a}
 .bay.overdue small{color:#c0322f}
-.meter{height:7px;border-radius:5px;background:#dcd2bb;margin-top:3px;overflow:hidden}
+.meter{position:absolute;left:0;right:0;bottom:0;height:4px;background:#dcd2bb}
 .meter i{display:block;height:100%;width:0;border-radius:5px;background:#3cb77e}
-.send{height:38px;padding:0 11px;gap:6px;font:600 16px Fredoka,sans-serif;border:2px solid transparent}
+.send{height:30px;border-radius:9px;padding:0 11px;gap:6px;font:600 16px Fredoka,sans-serif;border:2px solid transparent}
 .ready .send{background:#78db9e;border-color:var(--ink);box-shadow:inset 0 -4px #3cb77e}
 .ready .send:hover{filter:brightness(1.07)}
 .whistle{width:42px;height:42px;border-radius:50%;background:#78db9e;border:2.5px solid var(--ink);box-shadow:0 0 0 3px #fffef3,0 5px 7px 3px #0004}
 .signal.can{box-shadow:0 0 0 4px var(--sun),0 3px 0 4px #243441,0 6px 8px #0005}
 body:not(.free) #help,body:not(.free) .zoom,#free,#cams,body:not(.free) #dock{bottom:calc((var(--desk,232px) + 12px)/var(--k,1))}
 body:not(.free) .score{left:236px;transform:none}
-body:not(.free) #notice{top:var(--margin)}
+body:not(.free) #notice{top:var(--margin);left:calc(50% + 110px)}
+@media(max-width:1120px){body:not(.free) #notice{top:100px;left:50%}}
 #free{position:absolute;left:calc(var(--margin) + 62px);height:51px;padding:0 17px 4px 13px;gap:8px;font:600 18px Fredoka,sans-serif;border-radius:17px}
 #free:hover{background:#fff4ce}
 #cams{position:absolute;right:calc(var(--margin) + 62px);height:51px;padding:4px 5px 7px;gap:2px;border-radius:17px}
@@ -186,7 +188,7 @@ body:not(.free) #notice{top:var(--margin)}
 #cams button:first-child{padding:0 8px 0 5px}
 #cams svg{width:20px;height:20px}
 #cams .selected{background:var(--sun);border-color:var(--ink);box-shadow:inset 0 -3px #f3aa29}
-.standing #markers .plate{display:none}
+.standing #markers .plate,.standing .badge.docked{display:none}
 dialog ol{margin:0;padding-left:20px;font-size:15px;line-height:1.45;color:#495867}
 dialog li{margin:5px 0}
 dialog li b{color:var(--ink)}
@@ -205,11 +207,12 @@ dialog li b{color:var(--ink)}
  body:not(.free) .score{top:0;left:236px}
 }
 @media(max-width:1120px) and (min-width:761px){
- #desk{grid-template-columns:minmax(270px,1fr) minmax(0,1.15fr) minmax(215px,.8fr);--gap:7px}
+ #desk{grid-template-columns:minmax(304px,1.1fr) minmax(0,1.15fr) minmax(215px,.8fr);--gap:7px}
  .frame{grid-template-columns:72px minmax(0,1fr) 72px;gap:5px}
  .service{gap:5px;grid-template-columns:44px minmax(0,1fr) auto;padding:0 3px 0 6px}
  .service time{font-size:15px}
  .choice{width:28px}
+ .service .to small span{display:none}
  .bay{gap:6px}
  .send span{display:none}
 }
@@ -218,19 +221,23 @@ dialog li b{color:var(--ink)}
  .card{padding:5px 7px 8px;border-radius:13px}
  #desk h2{height:20px;margin-bottom:4px;font-size:15px}
  .service:nth-child(n+4){display:none}
- .choice{width:42px;height:32px}
+ .choice{width:38px;height:32px}
+ .service{height:37px;grid-template-columns:44px minmax(0,1fr) auto;gap:5px;padding:0 4px 0 6px}
+ .service time{font-size:15px}
+ .service .to{gap:5px}
+ .service .to b{font-size:15px}
+ .service .to small span{display:none}
  .frame{grid-template-columns:76px minmax(0,1fr) 76px;height:112px;gap:6px}
  .lamp{flex-direction:row}
  .lamp i{width:22px;height:22px}
- #bays{grid-template-columns:repeat(3,minmax(0,1fr))}
- .bay{display:flex;flex-direction:column;height:auto;gap:4px;padding:5px;align-items:stretch}
+ #bays{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .bay{display:flex;flex-direction:column;height:auto;gap:4px;padding:5px 5px 8px;align-items:stretch}
  .bay .plate{position:absolute;width:22px;height:22px;font-size:14px;border-radius:6px}
- .bay .to{display:block;height:34px;padding-left:27px;position:relative}
+ .bay .to{display:block;height:40px;padding-top:25px;position:relative}
  .bay .to .symbol{display:none}
- .bay .to b{font-size:14px;overflow:hidden;text-overflow:ellipsis}
- .bay .to small{display:block;font-size:11px;white-space:normal}
- .meter{margin-top:2px}
- .send{height:36px}
+ .bay .to b{position:absolute;left:26px;right:0;top:4px;font-size:12.5px;overflow:hidden}
+ .bay .to small{display:block;font-size:10px;line-height:1;white-space:normal}
+ .send{height:31px;padding:0 6px;font-size:14px}
  #free,#cams{--k:.7;zoom:.7}
  #free{left:calc(var(--margin) + 66px)}
  #cams span{display:none}
@@ -244,6 +251,32 @@ dialog li b{color:var(--ink)}
 @media(prefers-reduced-motion:no-preference){
  .whistle,.ready .send{animation:nudge 1.1s ease-in-out infinite}
  @keyframes nudge{50%{filter:brightness(1.13)}}
+}
+@media(min-width:761px) and (max-width:1000px) and (min-height:561px){body:not(.free) #dock{bottom:calc(var(--desk,232px) + 72px)}}
+@media(min-width:1001px) and (max-width:1180px) and (min-height:561px){
+ #cams span{display:none}
+ body:not(.free) #dock{left:calc(50% - 20px)}
+}
+/* On phones the tip sits beside the hearts, clear of the platforms. */
+@media(max-width:670px){
+ body:not(.free) #dock{top:70px;bottom:auto;left:auto;right:var(--margin);width:190px;transform:none}
+ body:not(.free) #tip{font-size:12px;line-height:1.25;padding:6px 10px;white-space:normal;width:auto;max-width:100%;text-align:left;border-radius:16px}
+ #tip svg{flex-shrink:0}
+}
+
+/* Surprises */
+.service .to b svg{display:inline-block;width:15px;height:15px;margin-left:4px;vertical-align:-2px;color:#ffce47}
+.service.news .to small{color:#ffb27a}
+.choice.shut{background:repeating-linear-gradient(45deg,#8a3b35 0 5px,#5b3236 5px 10px);color:#f3c9bd}
+.bay.shut{background:repeating-linear-gradient(45deg,#ffe2a8 0 12px,#f8d48c 12px 24px)}
+.bay.shut .to svg{width:25px;height:25px}
+.bay.shut .meter,.bay.shut .send{visibility:hidden}
+.bay.shut{grid-template-columns:28px minmax(0,1fr) 0}
+.closed{width:42px;height:42px;border-radius:50%;background:#fff4ce;border:2.5px solid var(--ink);box-shadow:0 0 0 3px #e8402f,0 5px 7px 3px #0004}
+.closed svg{width:27px;height:27px}
+@media(max-width:760px){
+ .bay.shut .to svg{display:none}
+ .bay.shut .to b{display:none}
 }
 
 /* Network editor */
