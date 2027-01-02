@@ -80,6 +80,8 @@ export function walkway(from,to){
 // Streamlined trains that run as expresses.
 const fliers=[6,3,10,12]
 const closedFor=15,delay=8
+// Seconds before a train is due that its side is pointed out.
+const notice=14
 export const standing=[-5.4,.3,1.7,6.9]
 const pace=2.3
 export function stroll(p,dt){
@@ -150,6 +152,8 @@ export class Station {
   get waiting(){return this.trains.filter(t=>['scheduled','approach'].includes(t.phase))}
   get active(){return this.trains.filter(t=>t.phase!=='scheduled'&&t.phase!=='gone')}
   at(platform){return this.trains.find(t=>t.route===platform&&['entering','platform','leaving'].includes(t.phase)&&!t.clear)}
+  // Trains to warn about on one side: due soon or already on their way, and not yet signalled in.
+  coming(dir){return this.waiting.filter(t=>t.dir===dir&&(t.phase==='approach'||t.due-this.elapsed<=notice))}
   next(dir){return this.trains.find(t=>t.phase==='approach'&&t.dir===dir)}
   routes(){
     // An express holds the points at both ends until it is through.

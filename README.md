@@ -8,7 +8,7 @@ The game opens on a title screen, where the station runs itself. **Play** starts
 
 Open the game's web address and tap **Install** on the title screen. It then opens from its own icon, fills the screen and works without a connection. On an iPhone or iPad the button shows the steps to follow, because Safari only installs from its own menu. The button is hidden where the game is already installed or the browser cannot install it.
 
-After you upload a new version, installed copies download it in the background the next time they open online, and show it the time after that.
+After you upload a new version, installed copies look for it whenever they are opened or brought back to the front online, and download it in the background. The title screen then refreshes itself to show it. This never happens during a shift, in Free build, or while a shift waits behind the title screen. Those players see the new version the next time they open the game.
 
 On a phone held upright, the game suggests turning it sideways when you start. Choose **Keep playing upright** and it will not ask again. Computers and tablets never see this.
 
@@ -40,7 +40,7 @@ You are the stationmaster of Pine Valley, a station with four platforms and a si
 2. **Signal in.** Tap the west or east signal once the platform is free. The signal returns to red behind the train.
 3. **Send off.** When everyone is aboard and the departure time has come, tap **Send** to blow the whistle.
 
-Platform 1 is beside the building. Platforms 2, 3 and 4 are across the footbridge, so their passengers need longer. The diagram shows where trains are and which route is set. Signals stay red when a platform is full or another train is crossing the points, so trains cannot collide. Two trains can move at once when their routes do not cross. Lakeside and Sunhill trains arrive from the west, and Maple and Harbour trains from the east.
+Platform 1 is beside the building. Platforms 2, 3 and 4 are across the footbridge, so their passengers need longer. The diagram shows where trains are and which route is set. Signals stay red when a platform is full or another train is crossing the points, so trains cannot collide. Two trains can move at once when their routes do not cross. Lakeside and Sunhill trains arrive from the west, and Maple and Harbour trains from the east. Each train on the timetable has a **West** or **East** tag, and shortly before it arrives an alert with its name and an arrow appears at that edge of the view from above. The alert turns yellow when the train is on its way.
 
 The clock starts with your first announcement. A train that overstays by too much costs a heart, and three late trains close the station. Each day brings more trains, closer together. The seventh day onwards has 20 trains.
 

@@ -64,14 +64,35 @@ async function android(){
   await page.click('#play')
   assert.equal(await page.isVisible('#desk'),true)
   await context.setOffline(false)
-  // A new upload arrives in the background and shows the next time.
+  // A new upload arrives when the player comes back to the game, but leaves a shift alone.
+  const turn=page.locator('dialog .secondary')
+  if(await turn.count())await turn.click()
+  await page.locator('#desk .choice').first().click()
+  const comeBack=()=>page.evaluate(()=>{window.same=true;document.dispatchEvent(new Event('visibilitychange'))})
   release='New '
-  await page.reload()
+  await comeBack()
   const fresh=()=>page.evaluate(async()=>{const k=await caches.keys();return k.length===1&&k[0].includes('New')})
   for(let i=0;i<100&&!await fresh();i++)await page.waitForTimeout(200)
   assert.equal(await fresh(),true)
+  await page.waitForTimeout(1000)
+  assert.equal(await page.evaluate(()=>window.same),true)
+  // The shift also waits safely behind the title screen.
+  await page.click('#settings')
+  await page.getByRole('button',{name:'Title screen'}).click()
+  await page.waitForTimeout(1000)
+  assert.equal(await page.evaluate(()=>window.same),true)
+  assert.doesNotMatch(await page.title(),/^New /)
   await page.reload()
+  await page.waitForSelector('#loading',{state:'detached',timeout:60000})
   assert.match(await page.title(),/^New /)
+  // With no shift waiting, the title screen shows a newer version by itself, once.
+  await page.evaluate(()=>navigator.serviceWorker.ready)
+  release='Newer '
+  await comeBack()
+  await page.waitForFunction(()=>document.title.startsWith('Newer ')&&!document.getElementById('loading'),null,{timeout:60000})
+  await page.evaluate(()=>{window.same=true})
+  await page.waitForTimeout(1500)
+  assert.equal(await page.evaluate(()=>window.same),true)
   assert.deepEqual(page.errors,[])
 }
 async function iphone(){

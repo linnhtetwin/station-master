@@ -426,3 +426,29 @@ button:disabled{opacity:.32;pointer-events:none}
  .turn svg{animation:turn 2.6s ease-in-out infinite}
  @keyframes turn{0%,20%{rotate:0deg}50%,85%{rotate:-90deg}100%{rotate:0deg}}
 }
+
+/* Which side a train comes from */
+.from{display:inline-flex;align-items:center;font-style:normal;font-size:11px;line-height:13px;color:var(--ink);background:#dfe9ea;border-radius:4px;padding:0 4px;margin-right:5px;vertical-align:top}
+.from svg,.service .to .from svg{width:10px;height:10px;margin:0 0 0 2px;color:inherit;stroke-width:3.5}
+.from svg:first-child,.coming.east>svg{rotate:180deg}
+.from svg:first-child,.service .to .from svg:first-child{margin:0 2px 0 0}
+.coming{gap:8px;padding:5px 11px 6px 6px;background:var(--cream);border:var(--edge);box-shadow:var(--lift);color:var(--ink);transform:translateY(-50%);white-space:nowrap}
+.coming.west{left:0;border-left:0;border-radius:0 16px 16px 0}
+.coming.east{left:auto;right:0;border-right:0;border-radius:16px 0 0 16px;flex-direction:row-reverse;padding:5px 6px 6px 11px}
+.coming>i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--line)}
+.coming b{display:flex;align-items:center;font:600 17px/1.1 Fredoka,sans-serif}
+.coming b svg{width:15px;height:15px;margin-left:3px}
+.coming small{display:block;font-size:12px;line-height:1.1;color:#55606a}
+.coming.near{background:var(--sun)}
+.coming.near small{color:var(--ink)}
+@media(prefers-reduced-motion:no-preference){
+ .coming.near>svg{animation:lead .8s ease-in-out infinite}
+ .coming.near.east>svg{animation-name:lead-east}
+ @keyframes lead{50%{translate:5px}}
+ @keyframes lead-east{50%{translate:-5px}}
+}
+@media(max-width:760px),(max-height:500px){
+ .coming{transform:translateY(-50%) scale(.8)}
+ .coming.west{transform-origin:left}
+ .coming.east{transform-origin:right}
+}

@@ -152,3 +152,16 @@ test('line-ups and the engine roster use every bundled train model',()=>{
   assert.ok(g.trains.some(t=>freight(t.model))&&g.trains.some(t=>!freight(t.model)))
   assert.deepEqual(new Set(g.trains.map(t=>t.to)).size,places.length)
 })
+
+test('trains are pointed out on their own side until they are signalled in',()=>{
+  const g=new Station(),t=g.trains.find(t=>t.phase==='scheduled'),side=()=>g.coming(t.dir).includes(t)
+  g.elapsed=t.due-15
+  assert.equal(side(),false)
+  g.elapsed=t.due-13
+  assert.equal(side(),true)
+  assert.equal(g.coming(-t.dir).includes(t),false)
+  t.phase='approach'
+  assert.equal(side(),true)
+  t.phase='entering'
+  assert.equal(side(),false)
+})

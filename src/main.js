@@ -6,7 +6,7 @@ import {put,setTitle,element} from './dom.js'
 import {Sound,voice} from './sound.js'
 import {Editor} from './editor.js'
 import {savedDay,saveDay} from './progress.js'
-import {way,watch,ask,keepOffline} from './install.js'
+import {way,watch,ask,keepOffline,updated,lookForUpdate} from './install.js'
 import {upright,shouldTurn,stayUpright} from './turn.js'
 import {master,sensible} from './autopilot.js'
 import {atmosphere,skies,savedSky,saveSky} from './weather.js'
@@ -100,6 +100,9 @@ const send=live(p=>refuse(game.send(p)))
 
 // --- The desk: timetable, signal diagram and departures ---
 const sides=[{dir:1,name:'West',key:'A'},{dir:-1,name:'East',key:'D'}]
+const sideOf=t=>sides[t.dir>0?0:1]
+// The arrow points the way the train travels, so it always leads in from its own side.
+const from=t=>'<em class="from">'+(t.dir>0?'W<span>est</span>'+icon('arrow'):icon('arrow')+'E<span>ast</span>')+'</em>'
 const sendKeys=['Z','X','C','V']
 const rows=Array.from({length:4},()=>{
   const row=element('div','service','<time></time><div class="to"></div><div class="choices"></div>',$('services'))
@@ -173,7 +176,7 @@ function drawDesk(){
     if(!t)return
     const waiting=t.phase==='approach'&&t.s>=home-.05
     put(el.time,clock(t.due))
-    put(el.to,symbol(t.to)+'<div><b>'+name(t)+(t.express?icon('express'):'')+'</b><small>'+(t.moved?'New platform?':waiting?'At the signal':t.phase==='approach'?'Approaching':t.delayed?'Running late':kind(t)+'<span> from '+(t.dir>0?'west':'east')+'</span>')+'</small></div>')
+    put(el.to,symbol(t.to)+'<div><b>'+name(t)+(t.express?icon('express'):'')+'</b><small>'+from(t)+(t.moved?'New platform?':waiting?'At the signal':t.phase==='approach'?'Approaching':t.delayed?'Running late':kind(t))+'</small></div>')
     el.choices.forEach((b,p)=>{
       b.classList.toggle('chosen',t.platform===p)
       b.setAttribute('aria-pressed',t.platform===p)
@@ -239,6 +242,23 @@ function showView(){
   document.body.classList.toggle('standing',at>0)
 }
 const closed=marker('closed','')
+// A train on its way is announced at the edge of the picture it will come from.
+let lowest=[0,0]
+const alerts=sides.map(({name})=>marker('coming '+name.toLowerCase(),''))
+function warn(){
+  alerts.forEach((el,i)=>{
+    const {dir,name:side}=sides[i]
+    // Once the engine is in the picture it carries its own badge.
+    const hidden=t=>{const [x]=world.spot(dir*t.s,0);return dir>0?x<60:x>world.w-60}
+    const t=world.stand?null:game.coming(dir).find(hidden)
+    el.style.display=t?'':'none'
+    if(!t)return
+    el.className='marker coming '+side.toLowerCase()+' d'+t.to+(t.phase==='approach'?' near':'')
+    put(el,'<i>'+symbol(t.to)+'</i><div><b>'+name(t)+(t.express?icon('express'):'')+'</b><small>From '+side.toLowerCase()+'</small></div>'+icon('arrow'))
+    const [,y]=world.spot(0,mainZ[dir])
+    el.style.top=Math.round(Math.min(lowest[i],Math.max(120,y)))+'px'
+  })
+}
 function hud(){
   // Aim before placing markers, so they match the picture being drawn.
   world.standing?.aim(world.w,world.h-world.inset)
@@ -250,6 +270,8 @@ function hud(){
   setTitle($('pause'),paused?'Resume (Space)':'Pause (Space)')
   $('speed').textContent=speed+'×'
   $('sound').innerHTML=icon(audio.on?'sound':'muted')
+  // The alerts stay above the buttons in the bottom corners.
+  lowest=[$('help'),document.querySelector('.zoom')].map(el=>el.getBoundingClientRect().top-30)
   plates.forEach((el,p)=>world.place(el,-platformEnd+.5,[-5.5,.35,1.65,6.95][p],.5))
   homes.forEach((el,i)=>world.place(el,sides[i].dir*(home+.4),i?-2:4,0,i?-28:-4))
 }
@@ -280,6 +302,7 @@ function update(){
     put(closed,icon(shut.reason))
     world.place(closed,0,platformZ[shut.platform],1.1,-18)
   }
+  warn()
   flags.forEach((el,p)=>{
     const t=el.style.display!=='none'&&game.at(p)
     if(t)world.place(el,t.dir*(t.s-3.1),platformZ[p],1.57,-24)
@@ -323,6 +346,7 @@ function showHome(){
   world.visit(null)
   showView()
   demo()
+  lookForUpdate()
 }
 function play(){
   titled=world.home=false
@@ -357,7 +381,7 @@ function modal(title,html,buttons,required=false){
 function help(){
   modal('How to play',
     '<p>You are the stationmaster of Pine Valley. See '+game.goal+' trains through the station to finish day '+game.day+'.</p>'+
-    '<ol><li><b>Announce.</b> Pick a platform on the timetable. Passengers walk there, so tell them early.</li>'+
+    '<ol><li><b>Announce.</b> Pick a platform on the timetable. Passengers walk there, so tell them early. The arrow beside each train shows whether it comes from the west or the east.</li>'+
     '<li><b>Signal in.</b> Tap the west or east signal when the platform is free.</li>'+
     '<li><b>Send off.</b> When everyone is aboard and it is time to leave, tap Send.</li></ol>'+
     '<p>Platform 1 is beside the building. Platforms 2, 3 and 4 are over the footbridge, so boarding there takes longer. Two trains can use the points together when their paths do not cross.</p>'+
@@ -379,7 +403,7 @@ function install(){
 }
 function timetable(){
   const state=t=>t.phase==='scheduled'?'Due '+clock(t.due):t.phase==='approach'?'Approaching':t.phase==='entering'?'Arriving':t.phase==='platform'?'At platform '+(t.route+1):t.late?'Left late':'Left on time'
-  modal('Timetable',game.trains.map(t=>'<div class="row d'+t.to+'">'+symbol(t.to)+'<span>'+clock(t.leaves)+'  '+name(t)+(t.express?' express':'')+'</span><small>'+state(t)+'</small></div>').join(''),[['Back to the station']])
+  modal('Timetable',game.trains.map(t=>'<div class="row d'+t.to+'">'+symbol(t.to)+from(t)+'<span>'+clock(t.leaves)+'  '+name(t)+(t.express?' express':'')+'</span><small>'+state(t)+'</small></div>').join(''),[['Back to the station']])
 }
 // Shown when the game has changed to lighter graphics by itself.
 const graphics=()=>world.quality.level?'<p>Light graphics are on, for a smoother ride on this device.</p>':''
@@ -483,6 +507,9 @@ function controls(){
     if(bay>=0)send(bay)
   }
 }
+// A newer version is shown from the title screen only, and never while a shift
+// waits behind it, because opening the page again would start that day over.
+const canRefresh=()=>updated&&titled&&!world.free&&!dialog.open&&!held?.game.started
 async function init(){
   world=new World(canvas)
   await world.load()
@@ -490,6 +517,7 @@ async function init(){
   showHome()
   let before=performance.now(),lastDraw=0
   function frame(now){
+    if(canRefresh())return location.reload()
     const gap=now-before,{quality}=world
     if(!quality.due(gap)){
       requestAnimationFrame(frame)

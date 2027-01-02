@@ -137,6 +137,10 @@ export class World {
     this.cz-=(this.portrait?dx:dy/this.pitch)/this.scale
     this.adjust()
   }
+  // Where a point on the ground is on the screen, seen from above.
+  spot(x,z){
+    return [this.w*.5+(this.portrait?z-this.cz:x-this.cx)*this.scale,this.middle+(this.portrait?this.cx-x:z-this.cz)*this.pitch*this.scale]
+  }
   place(el,x,z,y=0,offset=0){
     const eye=this.ride??this.standing
     if(eye){
@@ -150,8 +154,7 @@ export class World {
     }
     el.style.visibility=''
     const size=Math.min(1,Math.max(.64,this.scale/31))
-    const u=this.w*.5+(this.portrait?z-this.cz:x-this.cx)*this.scale
-    const v=this.middle+((this.portrait?this.cx-x:z-this.cz)*this.pitch-y*this.rise)*this.scale+offset*size
+    const [u,ground]=this.spot(x,z),v=ground-y*this.rise*this.scale+offset*size
     el.style.left=Math.round(u)+'px'
     el.style.top=Math.round(v)+'px'
     el.style.transform='translate(-50%,-50%) scale('+size+')'

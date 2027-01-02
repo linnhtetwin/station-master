@@ -26,6 +26,16 @@ export async function ask(){
   await p.userChoice
   changed()
 }
+// True once a newer version has been saved on this device and is waiting to be shown.
+export let updated=false
+let saved=null
 export function keepOffline(){
-  if(import.meta.env.PROD&&online&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(e=>console.warn('Offline play is unavailable',e))
+  if(!import.meta.env.PROD||!online||!('serviceWorker' in navigator))return
+  // A first visit has no controller yet, so this only happens when a newer copy takes over.
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{updated=true})
+  navigator.serviceWorker.register('/sw.js').then(r=>{saved=r}).catch(e=>console.warn('Offline play is unavailable',e))
 }
+// Opening the game looks for a newer version by itself. Phones keep it open in
+// the background for days, so coming back to it has to look as well.
+export const lookForUpdate=()=>{saved?.update().catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)lookForUpdate()})
